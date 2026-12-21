@@ -3,7 +3,7 @@ using TrackGen.Core.Meshing;
 
 namespace TrackGen.Game;
 
-/// <summary>Free camera: fly, orbit, jump between corners, or ride along the racing line.</summary>
+/// <summary>Free camera: fly, orbit, jump between corners, or follow the car along the racing line.</summary>
 public partial class FlyCamera : Camera3D
 {
     private const float LookSpeed = 0.0032f;
@@ -27,6 +27,11 @@ public partial class FlyCamera : Camera3D
     public float FlySpeed { get; private set; } = 80;
 
     public double RideSpeed => Riding && _model is not null ? _model.Curve.Read(_model.Track.Speed, _rideDistance) : 0;
+
+    /// <summary>Where the car belongs: ahead when riding, at the last corner visited, or behind the start line.</summary>
+    public double CarDistance => _model is null || Riding ? _rideDistance
+        : _corner >= 0 ? _model.Track.Corners[_corner].Start
+        : _model.Track.StartLine - 4;
 
     public void SetModel(TrackModel model)
     {
@@ -232,14 +237,7 @@ public partial class FlyCamera : Camera3D
     {
         var (track, curve) = (_model!.Track, _model.Curve);
         _rideDistance = (_rideDistance + (curve.Read(track.Speed, _rideDistance) * dt)) % track.Length;
-        Vector3 On(double s, double height)
-        {
-            var p = curve.At(s);
-            double o = curve.Read(track.LineOffset, s);
-            return TrackView.ToGodot(p.X + (p.NormalX * o), p.Y + (p.NormalY * o), p.Z + height);
-        }
-
-        LookFrom(On(_rideDistance, 1.4), On(_rideDistance + 22, 1.1));
+        LookFrom(_model.OnRacingLine(_rideDistance - 9, 2.6), _model.OnRacingLine(_rideDistance + 12, 0.8));
     }
 
     private void StayAboveGround()

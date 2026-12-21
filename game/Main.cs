@@ -23,7 +23,8 @@ public partial class Main : Node3D
         "F: overview    , and . : previous/next corner    R: ride a lap    N: new track    H: hide panels    F11: full screen";
 
     private readonly TrackView _view = new();
-    private readonly FlyCamera _camera = new() { Near = 0.3f, Far = 9000, Fov = 60, Current = true };
+    private readonly FlyCamera _camera = new() { Near = 0.3f, Far = 9000, Fov = 60, Current = true, ProcessPriority = -1 };
+    private readonly Car _car = new();
     private readonly ControlPanel _panel = new();
     private readonly TrackMap _map = new() { Size = new Vector2(280, 220) };
     private readonly CanvasLayer _screen = new();
@@ -62,6 +63,7 @@ public partial class Main : Node3D
         AddChild(_sun);
         AddChild(_view);
         AddChild(_camera);
+        AddChild(_car);
         AddChild(_screen);
 
         _settings.Load(SettingsFile);
@@ -79,6 +81,11 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        if (_view.Model is not null)
+        {
+            _car.Place(_view.Model, _camera.CarDistance);
+        }
+
         string mode = _camera.Riding
             ? $"Riding at {_camera.RideSpeed * 3.6:F0} km/h (fly to stop)"
             : $"Fly speed {_camera.FlySpeed:F0} m/s";

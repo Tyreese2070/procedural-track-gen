@@ -158,3 +158,14 @@ public partial class TrackView : Node3D
 
     private static ShaderMaterial Load(string name) => new() { Shader = GD.Load<Shader>($"res://Shaders/{name}.gdshader") };
 }
+
+internal static class TrackModelExtensions
+{
+    /// <summary>A point on the racing line, some height above the road.</summary>
+    public static Vector3 OnRacingLine(this TrackModel model, double distance, double height)
+    {
+        var p = model.Curve.At(distance);
+        double offset = model.Curve.Read(model.Track.LineOffset, distance);
+        return TrackView.ToGodot(p.X + (p.NormalX * offset), p.Y + (p.NormalY * offset), p.Z + height);
+    }
+}
