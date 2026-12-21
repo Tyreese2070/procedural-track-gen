@@ -8,4 +8,8 @@
     <PackageReference Include="xunit.v3" Version="4.0.4" />
     <ProjectReference Include="../../src/TrackGen.Core/TrackGen.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="Reference/reference.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../game/data/spa.json" Link="Reference/spa.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../game/data/spa.json')" />
+  </ItemGroup>
 </Project>

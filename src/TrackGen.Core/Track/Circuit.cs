@@ -1,0 +1,170 @@
+using TrackGen.Core.Generation;
+
+namespace TrackGen.Core.Track;
+
+/// <summary>A corner on the finished lap. Distances are metres from the start of the lap, speeds are m/s.</summary>
+public sealed class CornerInfo
+{
+    public int Number { get; set; }
+
+    public string? Name { get; init; }
+
+    public double Start { get; init; }
+
+    public double End { get; init; }
+
+    /// <summary>Turning angle in radians. Positive turns right.</summary>
+    public double Angle { get; set; }
+
+    public double Radius { get; init; }
+
+    public CornerModule Module { get; init; }
+
+    public double ApproachSpeed { get; set; }
+
+    public double MinSpeed { get; set; }
+
+    public int ApexIndex { get; set; }
+
+    public bool OvertakingSpot { get; set; }
+}
+
+/// <summary>
+/// A circuit sampled about every 4 metres along its centreline.
+/// Metres, radians and m/s. X points east, Y points south and Z points up, so a positive turn is a right-hander.
+/// </summary>
+public sealed class Circuit
+{
+    public const double SampleSpacing = 4;
+    public const double DefaultWidth = 14;
+
+    internal Circuit(int count, double spacing, double length, List<CornerInfo> corners)
+    {
+        Count = count;
+        Spacing = spacing;
+        Length = length;
+        Corners = corners;
+        (X, Y, Curvature) = (new double[count], new double[count], new double[count]);
+        (NormalX, NormalY) = (new double[count], new double[count]);
+        (Z, Grade, VerticalCurvature) = (new double[count], new double[count], new double[count]);
+        (LineOffset, LineX, LineY) = (new double[count], new double[count], new double[count]);
+        (LineCurvature, LineStep) = (new double[count], new double[count]);
+        (Speed, Acceleration) = (new double[count], new double[count]);
+        (WidthRight, WidthLeft) = (new double[count], new double[count]);
+        Array.Fill(WidthRight, DefaultWidth / 2);
+        Array.Fill(WidthLeft, DefaultWidth / 2);
+    }
+
+    public int Count { get; }
+
+    public double Spacing { get; }
+
+    public double Length { get; }
+
+    public IReadOnlyList<CornerInfo> Corners { get; }
+
+    /// <summary>The editable layout this came from. Empty for surveyed circuits.</summary>
+    public IReadOnlyList<LayoutElement> Elements { get; internal set; } = [];
+
+    public string Name { get; internal set; } = "";
+
+    public string Seed { get; internal set; } = "";
+
+    public TrackWeights? Weights { get; internal set; }
+
+    /// <summary>Set when the requested number of corners did not fit, to the number aimed for instead.</summary>
+    public int? RelaxedCorners { get; internal set; }
+
+    public double[] X { get; }
+
+    public double[] Y { get; }
+
+    public double[] Z { get; }
+
+    public double[] Curvature { get; }
+
+    /// <summary>Unit vector pointing to the driver's right.</summary>
+    public double[] NormalX { get; }
+
+    public double[] NormalY { get; }
+
+    public double[] WidthRight { get; }
+
+    public double[] WidthLeft { get; }
+
+    /// <summary>Uphill slope: 0.1 climbs 1 metre in 10.</summary>
+    public double[] Grade { get; }
+
+    public double[] VerticalCurvature { get; }
+
+    /// <summary>Racing line distance from the centreline. Positive is to the right.</summary>
+    public double[] LineOffset { get; }
+
+    public double[] LineX { get; }
+
+    public double[] LineY { get; }
+
+    public double[] LineCurvature { get; }
+
+    public double[] LineStep { get; }
+
+    public double[] Speed { get; }
+
+    public double[] Acceleration { get; }
+
+    /// <summary>1 for clockwise, -1 for anticlockwise.</summary>
+    public int Direction { get; internal set; } = 1;
+
+    public double StartStraight { get; internal set; }
+
+    /// <summary>Distance along the lap of the start line.</summary>
+    public double StartLine { get; internal set; }
+
+    public double LapTime { get; internal set; }
+
+    public double TopSpeed { get; internal set; }
+
+    public double AverageSpeed => Length / LapTime;
+
+    public double LongestStraight { get; internal set; }
+
+    public int OvertakingSpots { get; internal set; }
+
+    public double HeightChange { get; internal set; }
+
+    public double SteepestClimb { get; internal set; }
+
+    public double SteepestDrop { get; internal set; }
+
+    /// <summary>Average depth of digging and filling along the road, in metres.</summary>
+    public double Earthworks { get; internal set; }
+
+    /// <summary>Untouched land height at any point, on the same scale as <see cref="Z"/>.</summary>
+    public Func<double, double, double> NaturalGround { get; internal set; } = (_, _) => 0;
+
+    /// <summary>Within this distance of the centreline the land is shaped to meet the road.</summary>
+    public double GroundFlatDistance { get; internal set; } = 50;
+
+    /// <summary>Over this further distance the land returns to its natural height.</summary>
+    public double GroundBlendDistance { get; internal set; } = 230;
+
+    internal double Drift { get; set; }
+
+    internal void UpdateNormals()
+    {
+        for (int i = 0; i < Count; i++)
+        {
+            int a = i == 0 ? Count - 1 : i - 1, b = i == Count - 1 ? 0 : i + 1;
+            double dx = X[b] - X[a], dy = Y[b] - Y[a], d = Maths.Hypot(dx, dy);
+            NormalX[i] = -dy / d;
+            NormalY[i] = dx / d;
+        }
+    }
+
+    internal void UpdateHeightStats()
+    {
+        HeightChange = Z.Max() - Z.Min();
+        SteepestClimb = Grade.Max();
+        SteepestDrop = Grade.Min();
+    }
+}
