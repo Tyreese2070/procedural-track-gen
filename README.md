@@ -2,15 +2,28 @@
 
 Generates purpose-built style race circuits from a seed and a set of weights, sites them on hilly land, and works out a racing line and lap time.
 
-**Run it:** open `concept/index.html` in a browser. There is nothing to install.
+The main program is being built in Godot and C#. See `plan.md` for progress. The finished 2D browser concept is in `concept/`: open `concept/index.html`, nothing to install.
 
-| File | Purpose |
+## Set up a computer
+
+1. Install the [.NET SDK 10](https://dotnet.microsoft.com/download) (10.0.201 or a later 10.0 version).
+2. Download [Godot 4.8, .NET version](https://godotengine.org/download). It can live anywhere.
+3. Open `game/project.godot` in Godot and press F5.
+
+## Commands
+
+    dotnet build
+    dotnet test
+    dotnet format
+
+## Folders
+
+| Folder | Purpose |
 |---|---|
-| `concept/generator.js` | Layout, land, racing line and lap simulation |
-| `concept/render.js` | Top-down map, graphs and controls |
-| `concept/spa.js` | Real Spa-Francorchamps, for visual reference |
-| `IDEAS.md` | Design ideas |
-| `plan.md` | What happens next |
+| `src/TrackGen.Core` | Generator, land, racing line and car physics. Plain C#, never uses Godot |
+| `game` | Godot project: display, menus and input |
+| `tests` | Automated tests |
+| `concept` | 2D browser version, kept as the reference |
 
 ## Data credits for `concept/spa.js`
 

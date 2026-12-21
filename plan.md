@@ -1,90 +1,204 @@
-# Plan
+# Detailed plan: track design tool in Godot and C#
 
-**Status:** waiting for answers. The plan itself gets written once the questions below are answered.
+One desktop program: generate a circuit, drive it, edit it.
 
-**How to answer:** write after each **Answer:**. "Default" is fine, and so is "not sure".
+## Progress
+- [x] Stage 1: Setup
+- [ ] Stage 2: Port the generator
+- [ ] Stage 3: Plain 3D track (checkpoint)
+- [ ] Stage 4: First drive
+- [ ] Stage 5: Driving feel (checkpoint)
+- [ ] Stage 6: Judge the layouts
+- [ ] Stage 7: Track detail (checkpoint)
+- [ ] Stage 8: Editing (checkpoint)
+- [ ] Stage 9: Assetto Corsa export
 
-## Must answer first
+## Decisions
+- A track design tool, not a game. Desktop program, Godot with C#.
+- Realistic physics with adjustable assists, aiming for how F1 25 feels on a controller.
+- PS5 DualSense, wired or Bluetooth. Keyboard as backup.
+- One F1-style car to start.
+- First 3D version is plain: just the track on its land.
+- No tuning to match real tracks. Spa is a visual reference only.
+- Assetto Corsa export targets the original game and comes last.
+- The repo is private.
 
-These change what gets built, and are costly to reverse.
+## 1. Goals
+- New track in under 1 second, without freezing the program (the browser version takes 1-2 seconds and freezes).
+- **Hardware:** the laptop (RTX 2050, Ryzen 5 5500H) is the minimum, not the target for the final result. A much stronger desktop is the main machine.
+  - Laptop: steady 60 fps at 1080p on low or medium settings.
+  - Desktop: high settings, with higher resolution and frame rates. Exact targets get set once its specs are known.
+  - Graphics quality settings are built in from stage 3, so visuals can scale up without changing the track or the driving. Physics runs the same on both.
+- From "New track" to driving in one button press.
+- Same seed, weights and generator version always give the same track.
+- Save files keep the full track, so later generator changes never alter saved work.
 
-### 1. What is the end goal?
+**Not included for now:** scenery, AI opponents, multiplayer, more cars, wheel support, damage, weather, sound beyond a basic engine note.
 
-- **A.** A track design tool where you can test drive what you make
-- **B.** A driving game that happens to have generated tracks
+## 2. Tools and versions
+- **Godot 4.8 .NET** (released 10 December 2026). It is very new, so 4.7.2 is the fallback if we hit engine bugs.
+- **.NET SDK 10.0.201**, already installed. Godot 4.8 requires .NET 10. Pinned with `global.json`.
+- **C# 14**, nullable checks on, warnings treated as errors in the core library.
+- **Tests:** xunit.v3 4.0.4, using the test runner built into .NET 10.
+- **Speed measurements:** BenchmarkDotNet 0.15.8.
+- **Formatting:** `dotnet format`, built into the SDK.
+- **Editor:** VS Code with the C# extension. Visual Studio 2022 does not support .NET 10.
+- **Node 24**, already installed. Only used to export reference tracks from the browser version.
+- **Stage 9 only:** SharpGLTF 1.0.7, Blender, and Assetto Corsa with ksEditor.
+- Versions stay pinned, and are only upgraded between stages.
 
-Default: A
+## 3. Architecture
 
-**Answer:**
+### Projects
+- `src/TrackGen.Core`: plain C#, no Godot. Generator, land, racing line, track surface, car physics, editing, save files.
+- `src/TrackGen.Export`: plain C#. Turns a track into files for other programs. Added in stage 9.
+- `game/`: the Godot project. Display, cameras, menus, input and sound only.
+- `tests/TrackGen.Core.Tests`: automated tests, including reference data.
+- `tools/`: reference exporter and speed benchmarks.
+- `concept/`: the browser version, kept unchanged.
 
-### 2. Browser or game engine?
+**Main rule:** `game` may use `Core`, but `Core` never uses Godot. The build enforces this, because Core has no Godot reference. It keeps Assetto Corsa export, or a change of engine, realistic.
 
-- **Browser (Three.js):** reuses all the current code, quick to change, opens anywhere. Wheel support and top-end visuals are harder.
-- **Unity or Godot:** better for a full game, wheels and visuals. The generator has to be ported first.
+### Core modules
+- **Generation:** random numbers, corner library, composing, loop closing, checking, scoring.
+- **Land:** hills, site choice, road height profile, following the land, cut and fill.
+- **Track:** the finished circuit, with position, width, height, banking and surface at any point.
+- **Line:** racing line and lap simulation.
+- **Vehicle:** tyres, suspension, aero, engine, gearbox, assists.
+- **Editing:** edit commands, undo and redo, re-closing the loop.
+- **Storage:** save, load and upgrade older files.
 
-Default: browser if question 1 is A, Unity or Godot if it is B
+### Main data types
+- `TrackRecipe`: seed, weights and generator version.
+- `TrackLayout`: the ordered list of corners, straights and bends. **This is what editing changes.**
+- `Track`: the calculated result, with samples along the lap. Read-only, and rebuilt when the layout changes.
+- `TrackSurface`: answers "what is under this wheel?" with height, slope and surface type.
+- `CarSetup` and `CarState`: fixed car values, and what the car is doing right now.
 
-**Answer:**
+### Key technical choices
+- **The car drives on the calculated surface, not the 3D triangles.** This avoids bumps at triangle edges, and works in tests without opening Godot.
+- **Car physics is my own code in Core**, not Godot's vehicle node, which is too basic for this kind of feel. It runs at a fixed 240 steps per second, and the display smooths between steps.
+- **Barriers:** simple wall collisions, also in Core.
+- **Accuracy:** double precision in Core, converted to single precision for display.
+- **Directions:** Core uses metres with x east, y north and z up. Conversion to Godot's axes (y up) happens in one place, with tests.
+- **Background work:** generation runs on a separate thread, can be cancelled, and hands over a finished track.
+- **3D pieces:** road, kerbs, grass, runoff and walls are separate and named, which export needs later. The road is split into chunks so an edit only rebuilds what changed.
 
-### 3. How should driving feel?
+### Save files
+- Readable JSON with a `.track` extension, holding a format version, recipe, layout, edits and land settings.
+- Saved to a temporary file first, then swapped in, so a crash cannot ruin a save. Autosave while editing.
 
-- **A.** Arcade: easy and forgiving
-- **B.** Semi-realistic: grip limits, weight transfer and downforce, but playable on a keyboard
-- **C.** Simulation: as realistic as possible, best with a wheel
+## 4. Stages
 
-Default: B
+### Stage 1: Setup
+- 1.1 Tidy `plan.md` and push it.
+- 1.2 Check Godot runs with .NET 10. Its location is set per computer, so the repo works on both laptop and desktop.
+- 1.3 Create the projects, pinned versions, formatting rules and `.gitignore`.
+- 1.4 One passing test, a Godot scene that calls Core, and GitHub tests.
+- **Done when:** a clean copy of the repo builds, tests pass, and an empty 3D scene opens.
 
-**Answer:**
+### Stage 2: Port the generator
+- 2.1 Export reference data from the browser version: about 50 tracks, plus the result of each step.
+- 2.2 Port random numbers, corner library, composing and loop closing.
+- 2.3 Port checks, land, road profile, site choice and following the land.
+- 2.4 Port racing line, lap simulation, scoring, and the real Spa loader.
+- 2.5 Speed it up: test candidates in parallel while keeping results repeatable.
+- **Done when:** each step matches the reference data, 1,000 seeds produce valid tracks, and generation takes under 1 second.
+- **Honest limit:** C# and the browser can round sines and cosines differently in the last digit, and one tiny difference can make the generator pick another candidate. So I promise matching *steps* and equal *quality*, not an identical track for every seed.
 
-### 4. What will you drive with?
+### Stage 3: Plain 3D track (checkpoint)
+- 3.1 Smooth the 4 m samples into a continuous curve.
+- 3.2 Build the road and land, blended so land never pokes through the road.
+- 3.3 Free camera: fly, orbit, and jump to a corner. Mouse, keyboard and controller.
+- 3.4 Graphics quality settings: low, medium, high.
+- 3.5 Panel with weights, seed, New track, track stats and progress.
+- 3.6 Optional overlays: racing line, corner numbers, elevation colours. Small map.
+- 3.7 Load real Spa for comparison.
+- **Done when:** you can generate and fly around tracks at 60 fps on the laptop with no gaps or freezes.
 
-Keyboard, controller, or wheel and pedals? If a wheel, which one?
+### Stage 4: First drive
+- 4.1 Input: DualSense by USB and Bluetooth, keyboard backup, dead zones, trigger curves, unplugging and reconnecting.
+- 4.2 Basic car: engine, brakes, steering, simple tyres, flat placeholder body.
+- 4.3 Chase and cockpit cameras.
+- 4.4 Lap timer, three sectors, track limits, and reset to track.
+- 4.5 On-screen speed, gear, revs, pedals and lap time.
+- **Done when:** you can finish timed laps on a generated track and on Spa.
 
-Default: keyboard and controller
+### Stage 5: Driving feel (checkpoint)
+- 5.1 Tyres: grip curves for sliding and braking, combined grip, and load effects (simplified Pacejka model).
+- 5.2 Weight transfer, springs, dampers, anti-roll bars and ride height.
+- 5.3 Downforce and drag that grow with speed, and a basic DRS-style option.
+- 5.4 Eight gears, automatic or manual, differential, and engine braking.
+- 5.5 Assists with off, medium and high: steering help, traction control, ABS, stability.
+- 5.6 Live tuning panel and telemetry graphs, so changes can be felt straight away.
+- 5.7 Rumble for kerbs, lock-ups and wheelspin.
+- 5.8 Several rounds of your feedback.
+- **Done when:** you say it feels right, and measured acceleration, braking and cornering fall in agreed F1-like ranges.
 
-**Answer:**
+### Stage 6: Judge the layouts
+- 6.1 You drive about 20 tracks and rate them inside the program, with a note.
+- 6.2 I look for common causes of bad ratings: blind crests, awkward rhythm, corners too close together.
+- 6.3 Fix the generator and re-check. This changes tracks for old seeds, so the generator version goes up.
+- **Done when:** most new tracks are ones you would drive again.
 
-### 5. What kind of car?
+### Stage 7: Track detail (checkpoint)
+- 7.1 Banking that eases in and out of corners.
+- 7.2 Width that varies: wider starts and braking zones.
+- 7.3 Kerbs with real height, different grip on grass and gravel, and runoff.
+- 7.4 Barriers with collisions.
+- 7.5 Pit lane with proper entry and exit, grid slots, and a speed limiter.
+- **Done when:** all of it can be driven over or hit without glitches.
 
-The lap simulation assumes an F1-like car. A slower car, such as GT3, makes the same track feel very different: more corners need braking and laps take longer.
+### Stage 8: Editing (checkpoint, in your order)
+- 8.1 Foundation: select, undo and redo, save and load, live warnings. Built first because every tool needs it.
+- 8.2 Drag corners and straights, with the loop kept closed.
+- 8.3 Change one corner: type, radius, angle, width, banking.
+- 8.4 Raise and lower the track, then the land.
+- 8.5 Lock a section and regenerate the rest.
+- 8.6 Draw a track from scratch and clean it into proper corners and straights.
+- 8.7 Switch between editing and driving at the same spot with one button.
+- **Done when:** you can take a generated track, reshape it, save it, reopen it and drive it.
 
-Default: one F1-like car to start
+### Stage 9: Assetto Corsa export
+- 9.1 **Small trial first:** get a plain test road into the game by hand. This proves the route before building any more.
+- 9.2 Export named road, kerb, grass and wall pieces, plus grid, pit and timing markers.
+- 9.3 Convert to FBX (likely glTF through Blender), then KN5 in ksEditor by hand.
+- 9.4 Generate the track's folder, info and map files.
+- 9.5 Write a short step-by-step guide.
+- **Done when:** an exported track loads in the original game in practice and hotlap modes.
+- **Could start earlier:** 9.1 can move to after stage 7 if you want early certainty.
 
-**Answer:**
+## 5. Testing
 
-## Would help, but not blocking
+### Automatic, on every push
+- **Generator:** reference data per step, plus rules checked over hundreds of seeds: loop closes, no overlaps, slopes within limits, flat start straight, racing line inside the edges, no invalid numbers.
+- **Repeatable:** same recipe twice gives exactly the same track, including with parallel work.
+- **Surface:** height and slope have no jumps, including across the start line.
+- **Car:** stands still on a slope, brakes in a straight line, never gains energy from nowhere, same inputs give the same lap.
+- **Robot driver:** a simple driver follows the racing line to complete laps on many tracks. This catches broken tracks and broken physics together.
+- **Editing:** thousands of random edits with undo must return to the exact starting track.
+- **Files:** save and load give the same track, and old versions still open.
 
-### 6. Are the layouts good enough?
+### Before each stage is finished
+- Godot launched automatically to load tracks and check for errors.
+- Screenshots of fixed tracks, which I look at myself.
+- Speed checks against the targets in section 1.
+- A short list for you of anything only a person can judge, mainly feel and controller behaviour.
 
-Try about 20 tracks. List any seeds you like or dislike, with your slider settings if you changed them, and why. Is there a flaw that keeps coming up?
+## 6. How we work
+- One branch per stage, with small commits, merged to `main` when its "done when" is met. You approve the merge at checkpoints.
+- Each finished stage gets a version tag, such as `v0.3`, so you can always go back.
+- `plan.md` tracks progress and any changes to decisions.
+- I ask before installing anything or adding a dependency.
 
-**Answer:**
+## 7. Risks
+- **Driving feel (highest).** Mostly judgement, so it comes early, with live tuning and repeated feedback.
+- **Godot 4.8 is days old.** Fall back to 4.7.2. Core is unaffected either way.
+- **DualSense extras.** Basic controls should be fine. I could not confirm adaptive trigger support in Godot, so it is not promised. Bluetooth rumble needs testing.
+- **Editing while keeping the loop closed.** Dragging one corner must move others. Locked sections, limits and clear warnings keep this predictable.
+- **Assetto Corsa route.** The FBX steps are unproven, which is why 9.1 is a trial.
+- **Growing scope.** New ideas go to `IDEAS.md` and are considered between stages.
 
-### 7. How should the first 3D version look?
-
-- **A.** Plain: road, land, kerbs and barriers only, so driving comes sooner
-- **B.** Scenery too: trees, grandstands and buildings from the start
-
-Default: A
-
-**Answer:**
-
-### 8. Will this ever be public or sold?
-
-It affects the Spa data, which has licence terms, and whether the GitHub repo stays private.
-
-Default: private for now
-
-**Answer:**
-
-### 9. Anything missing?
-
-Features you want that haven't come up yet, or anything you want dropped.
-
-**Answer:**
-
----
-
-## Plan
-
-To be written after the answers above.
+## 8. Data and licences
+- Spa stays in its own file, and the program must work without it.
+- Before any public release: delete Spa, remove it from git history, and check the licences of everything included.
