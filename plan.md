@@ -25,9 +25,9 @@ One desktop program: generate a circuit, drive it, edit it.
 
 ## 1. Goals
 - New track in under 1 second, without freezing the program (the browser version takes 1-2 seconds and freezes).
-- **Hardware:** the laptop (RTX 2050, Ryzen 5 5500H) is the minimum, not the target for the final result. A much stronger desktop is the main machine.
+- **Hardware:** the laptop (RTX 2050, Ryzen 5 5500H) is the minimum, not the target for the final result. The desktop (RTX 5060 Ti 8 GB, Ryzen 7 7800X3D, 16 GB RAM) is the main machine.
   - Laptop: steady 60 fps at 1080p on low or medium settings.
-  - Desktop: high settings, with higher resolution and frame rates. Exact targets get set once its specs are known.
+  - Desktop: 120 fps at 1440p on high settings, to be adjusted to suit its monitor.
   - Graphics quality settings are built in from stage 3, so visuals can scale up without changing the track or the driving. Physics runs the same on both.
 - From "New track" to driving in one button press.
 - Same seed, weights and generator version always give the same track.
