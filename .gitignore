@@ -5,3 +5,11 @@ Thumbs.db
 *.log
 .env*
 .claude/settings.local.json
+
+# .NET and Godot
+bin/
+obj/
+.godot/
+.vs/
+*.user
+TestResults/

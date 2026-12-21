@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/game/">
+    <Project Path="game/TrackGen.Game.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/TrackGen.Core/TrackGen.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TrackGen.Core.Tests/TrackGen.Core.Tests.csproj" />
+  </Folder>
+</Solution>
