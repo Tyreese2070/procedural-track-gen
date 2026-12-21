@@ -4,7 +4,7 @@ One desktop program: generate a circuit, drive it, edit it.
 
 ## Progress
 - [x] Stage 1: Setup
-- [ ] Stage 2: Port the generator
+- [x] Stage 2: Port the generator
 - [ ] Stage 3: Plain 3D track (checkpoint)
 - [ ] Stage 4: First drive
 - [ ] Stage 5: Driving feel (checkpoint)
@@ -80,7 +80,7 @@ One desktop program: generate a circuit, drive it, edit it.
 - **Car physics is my own code in Core**, not Godot's vehicle node, which is too basic for this kind of feel. It runs at a fixed 240 steps per second, and the display smooths between steps.
 - **Barriers:** simple wall collisions, also in Core.
 - **Accuracy:** double precision in Core, converted to single precision for display.
-- **Directions:** Core uses metres with x east, y north and z up. Conversion to Godot's axes (y up) happens in one place, with tests.
+- **Directions:** Core uses metres with x east, y south and z up, the same as the browser version. Godot's axes (x, z, y) then line up with no mirroring.
 - **Background work:** generation runs on a separate thread, can be cancelled, and hands over a finished track.
 - **3D pieces:** road, kerbs, grass, runoff and walls are separate and named, which export needs later. The road is split into chunks so an edit only rebuilds what changed.
 

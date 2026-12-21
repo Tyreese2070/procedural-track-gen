@@ -3,4 +3,7 @@
   <PropertyGroup>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TrackGen.Core.Tests" />
+  </ItemGroup>
 </Project>

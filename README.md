@@ -23,9 +23,10 @@ The main program is being built in Godot and C#. See `plan.md` for progress. The
 | `src/TrackGen.Core` | Generator, land, racing line and car physics. Plain C#, never uses Godot |
 | `game` | Godot project: display, menus and input |
 | `tests` | Automated tests |
+| `tools` | Exports reference data from the browser version |
 | `concept` | 2D browser version, kept as the reference |
 
-## Data credits for `concept/spa.js`
+## Data credits for `concept/spa.js` and `game/data/spa.json`
 
 - Centreline and widths: [TUM racetrack-database](https://github.com/TUMFTM/racetrack-database) (LGPL-3.0)
 - Forest, buildings, gravel, grandstands and pit lanes: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL)
