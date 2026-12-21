@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Circuit generator concept</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template: minmax(0, 1fr) 210px / 256px minmax(0, 1fr); background: #16191c; color: #e8eaec; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  aside { grid-row: 1 / 3; padding: 16px; border-right: 1px solid #30363b; overflow-y: auto; }
+  h2 { font-size: 13px; font-weight: 600; margin: 20px 0 8px; padding-top: 14px; border-top: 1px solid #30363b; }
+  .row { display: flex; gap: 8px; margin-top: 8px; } .row > * { flex: 1; min-width: 0; }
+  label { display: block; color: #b4bbc1; margin-top: 10px; }
+  label .top { display: flex; justify-content: space-between; } label output { color: #fff; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; margin: 4px 0 0; accent-color: #ffc14d; display: block; }
+  .ends { display: flex; justify-content: space-between; font-size: 12px; color: #929aa1; }
+  select, input[type=text], button { font: inherit; color: #e8eaec; background: #242a2f; border: 1px solid #434b52; border-radius: 4px; padding: 5px 10px; width: 100%; }
+  button { cursor: pointer; } button:hover { background: #323a41; } :disabled { opacity: .45; cursor: default; }
+  #new { background: #c8321f; border-color: #c8321f; font-weight: 600; } #new:hover { background: #b02a19; }
+  :focus-visible { outline: 2px solid #ffc14d; outline-offset: 2px; }
+  .check { display: flex; gap: 8px; align-items: center; } .check input { accent-color: #ffc14d; margin: 0; }
+  #key { display: flex; gap: 12px; font-size: 12px; color: #b4bbc1; margin: 6px 0 10px; } #key span::before { content: ""; display: inline-block; width: 10px; height: 3px; margin-right: 5px; vertical-align: middle; background: var(--c); }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; margin: 0; color: #b4bbc1; } dd { margin: 0; color: #fff; text-align: right; font-variant-numeric: tabular-nums; }
+  #note { color: #ffc14d; margin: 10px 0 0; } #note:empty { display: none; }
+  .wrap { position: relative; min-height: 0; min-width: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #map { cursor: grab; touch-action: none; } #map:active { cursor: grabbing; }
+  #trace { border-top: 1px solid #30363b; }
+</style>
+</head>
+<body>
+<aside>
+  <button id="new">New track</button>
+  <div class="row"><button id="spa">Show real Spa</button></div>
+  <label>Seed <input id="seed" type="text" maxlength="20"></label>
+  <p id="note" role="status"></p>
+  <h2>Track weights</h2>
+  <div id="weights"></div>
+  <div class="row"><button id="reset">Reset weights</button></div>
+  <h2>Surroundings</h2>
+  <label>Terrain <select id="terrain"></select></label>
+  <h2>View</h2>
+  <label>Colour track by <select id="colour"><option value="">Tarmac</option><option value="speed">Speed</option><option value="height">Elevation</option><option value="grade">Gradient</option></select></label>
+  <label class="check"><input id="line" type="checkbox" checked> Racing line</label>
+  <div id="key"><span style="--c:#ff4b3a">Braking</span><span style="--c:#ffc14d">Cornering</span><span style="--c:#49d17d">Throttle</span></div>
+  <div class="row"><button id="fit">Fit view</button><button id="png">Save PNG</button></div>
+  <h2 id="title">This track</h2>
+  <dl id="stats"></dl>
+</aside>
+<div class="wrap"><canvas id="map" aria-label="Top-down circuit map. Drag to pan, scroll to zoom."></canvas></div>
+<div class="wrap"><canvas id="trace" aria-label="Speed and elevation around the lap"></canvas></div>
+<script src="generator.js"></script>
+<script src="spa.js"></script>
+<script src="render.js"></script>
+</body>
+</html>
