@@ -10,6 +10,11 @@ The main program is being built in Godot and C#. See `plan.md` for progress. The
 2. Download [Godot 4.8, .NET version](https://godotengine.org/download). It can live anywhere.
 3. Open `game/project.godot` in Godot and press F5.
 
+
+## Making a normal program
+
+`tools/build_exe.sh /path/to/Godot_console.exe` (in Git Bash) makes `build/TrackGenerator/TrackGenerator.exe`, which runs without Godot or .NET installed. Copy the whole folder, not just the `.exe`. It needs one file from Godot's export templates; the script says which.
+
 ## Commands
 
     dotnet build

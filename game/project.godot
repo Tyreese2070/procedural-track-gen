@@ -4,6 +4,7 @@ config_version=5
 
 config/name="Track Generator"
 run/main_scene="res://Main.tscn"
+config/icon="res://icon.png"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 
 [display]

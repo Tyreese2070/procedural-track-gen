@@ -39,6 +39,7 @@ public partial class Main : Node3D
     private readonly ConfigFile _settings = new();
     private CancellationTokenSource _work = new();
     private bool _spa;
+    private bool _warm;
     private Terrain _terrain;
 
     public Main()
@@ -332,6 +333,12 @@ public partial class Main : Node3D
                     }
 
                     var made = track is null ? null : TrackMeshBuilder.Build(track, cancel);
+                    if (made is not null && !_warm)
+                    {
+                        _warm = true;
+                        DriveMode.WarmUp(made);
+                    }
+
                     return (made, made is null ? [] : PlantView.Arrange(made.Planting));
                 },
                 cancel);
@@ -362,6 +369,7 @@ public partial class Main : Node3D
                     FinishEditing();
                 }
 
+                _car.WarmUp();
                 _map.SetTrack(model.Track);
                 _panel.ShowFacts(model.Track, spa);
                 if (opened)

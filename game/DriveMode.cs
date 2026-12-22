@@ -1,6 +1,7 @@
 using Godot;
 using TrackGen.Core.Haptics;
 using TrackGen.Core.Meshing;
+using TrackGen.Core.Sound;
 using TrackGen.Core.Vehicle;
 
 namespace TrackGen.Game;
@@ -90,6 +91,28 @@ public partial class DriveMode : Node3D
         _haptics = new CarHaptics();
         Put(at ?? (model.Track.StartLine - GridGap));
         _camera.MakeCurrent();
+    }
+
+    /// <summary>
+    /// Drives a few seconds that nobody sees. Code is slow the first time it runs, so this is done while a track loads.
+    /// </summary>
+    public static void WarmUp(TrackModel model)
+    {
+        var car = new Car(new TrackSurface(model));
+        var driver = new AutoDriver(model.Track, model.Curve);
+        var (haptics, synth, timer) = (new CarHaptics(), new HapticSynth(), new LapTimer(model.Track.Length, model.Track.StartLine));
+        car.Place(model.Curve, model.Track.StartLine);
+        for (int i = 0; i < 400; i++)
+        {
+            car.Step(driver.Drive(car));
+            timer.Update(car.Distance, false, Car.StepTime);
+            synth.Set(haptics.Update(car, Car.StepTime), 0);
+        }
+
+        var sound = new CarSound();
+        sound.Set(SoundInput.From(car, 1, 1), 0);
+        sound.Render(new float[4096]);
+        _ = Pose(car.State, car.State, 0.5);
     }
 
     public void End()

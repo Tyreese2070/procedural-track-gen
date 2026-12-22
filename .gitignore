@@ -14,3 +14,7 @@ obj/
 *.user
 TestResults/
 *.csproj.old
+
+# Made or fetched by tools/build_exe.sh
+build/
+tools/godot-template/
