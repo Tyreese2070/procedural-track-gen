@@ -5,7 +5,7 @@ One desktop program: generate a circuit, drive it, edit it.
 ## Progress
 - [x] Stage 1: Setup
 - [x] Stage 2: Port the generator
-- [ ] Stage 3: Plain 3D track (checkpoint)
+- [x] Stage 3: Plain 3D track (checkpoint)
 - [ ] Stage 4: First drive
 - [ ] Stage 5: Driving feel (checkpoint)
 - [ ] Stage 6: Judge the layouts
