@@ -34,7 +34,7 @@ internal static class LapSimulator
 
         // Compressions add grip, crests take it away.
         double GripAt(double v, int i) => !planning
-            ? CarData.Cornering(v, vertical[i]) * RealPace
+            ? (CarData.Cornering(v, vertical[i]) * RealPace) + (Maths.Gravity * track.Bank[i] * Math.Sign(track.LineCurvature[i]))
             : Grip * Math.Max(0.35 * Maths.Gravity, Maths.Gravity + ((Downforce + vertical[i]) * v * v));
 
         // The share of grip left for braking or accelerating while cornering.

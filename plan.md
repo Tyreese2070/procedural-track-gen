@@ -8,9 +8,9 @@ One desktop program: generate a circuit, drive it, edit it.
 - [x] Stage 3: Plain 3D track (checkpoint)
 - [x] Stage 4: First drive
 - [x] Stage 5: Controller feedback (checkpoint)
-- [ ] Stage 6: Judge the layouts
-- [ ] Stage 7: Track detail (checkpoint)
+- [x] Stage 7: Track detail (checkpoint)
 - [ ] Stage 8: Editing (checkpoint)
+- [ ] Stage 6: Judge the layouts (moved after editing)
 - [ ] Stage 9: Assetto Corsa export
 - [ ] Stage 10 (optional): Deeper driving feel
 
@@ -34,7 +34,7 @@ One desktop program: generate a circuit, drive it, edit it.
 - Same seed, weights and generator version always give the same track.
 - Save files keep the full track, so later generator changes never alter saved work.
 
-**Not included for now:** scenery, AI opponents, multiplayer, more cars, wheel support, damage, weather, sound beyond a basic engine note.
+**Not included for now:** scenery, AI opponents, multiplayer, more cars, wheel support, damage, weather.
 
 ## 2. Tools and versions
 - **Godot 4.8 .NET** (released 10 December 2026). It is very new, so 4.7.2 is the fallback if we hit engine bugs.
@@ -132,18 +132,16 @@ One desktop program: generate a circuit, drive it, edit it.
 - 5.3 Switches for both. Kerb rumble follows with the kerbs in stage 7.
 - **Done when:** you say the feedback helps and is not tiring.
 
-### Stage 6: Judge the layouts
-- 6.1 You drive about 20 tracks and rate them inside the program, with a note.
-- 6.2 I look for common causes of bad ratings: blind crests, awkward rhythm, corners too close together.
-- 6.3 Fix the generator and re-check. This changes tracks for old seeds, so the generator version goes up.
-- **Done when:** most new tracks are ones you would drive again.
-
 ### Stage 7: Track detail (checkpoint)
-- 7.1 Banking that eases in and out of corners.
-- 7.2 Width that varies: wider starts and braking zones.
-- 7.3 Kerbs with real height, different grip on grass and gravel, and runoff.
-- 7.4 Barriers with collisions.
-- 7.5 Pit lane with proper entry and exit, grid slots, and a speed limiter.
+- 7.0 Sound: turbo V6 made live from the car, with a whine on the throttle and a crackle under braking.
+- 7.1 Surface types: road, kerb, grass, gravel and tarmac runoff, each with its own grip, drag and haptic feel.
+- 7.2 Width that varies: wider at the start and in heavy braking zones, narrower in fast sections, about 12-15 m.
+- 7.3 Banking that eases in and out of corners, usually 2-5 degrees. Real Spa stays flat across, as there is no data.
+- 7.4 Kerbs where the racing line meets the edge: usable on exits, higher at chicanes, where they unsettle the car.
+- 7.5 **Checkpoint A:** you drive width, banking and kerbs.
+- 7.6 Runoff sized by speed: a mix of gravel at medium-speed corners and tarmac after long straights.
+- 7.7 Barriers that the car scrapes along. No damage.
+- 7.8 Pit lane that leaves and rejoins on the start straight, simple garages, grid slots, and an 80 km/h limiter.
 - **Done when:** all of it can be driven over or hit without glitches.
 
 ### Stage 8: Editing (checkpoint, in your order)
@@ -155,6 +153,12 @@ One desktop program: generate a circuit, drive it, edit it.
 - 8.6 Draw a track from scratch and clean it into proper corners and straights.
 - 8.7 Switch between editing and driving at the same spot with one button.
 - **Done when:** you can take a generated track, reshape it, save it, reopen it and drive it.
+
+### Stage 6 (moved after editing): Judge the layouts
+- 6.1 You drive about 20 tracks and rate them inside the program, with a note.
+- 6.2 I look for common causes of bad ratings: blind crests, awkward rhythm, corners too close together.
+- 6.3 Fix the generator and re-check. This changes tracks for old seeds, so the generator version goes up.
+- **Done when:** most new tracks are ones you would drive again.
 
 ### Stage 9: Assetto Corsa export
 - 9.1 **Small trial first:** get a plain test road into the game by hand. This proves the route before building any more.

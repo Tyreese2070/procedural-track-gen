@@ -52,10 +52,25 @@ The main program is being built in Godot and C#. See `plan.md` for progress. The
 | Steer | A/D or Left/Right | Left stick |
 | Change camera | C | Square |
 | Back onto the track | Backspace | Triangle |
+| Sound on or off | M | |
 | Restart from the grid | R | Create |
 | Stop driving | Esc | Options |
 
 Saved tracks are `.track` files. The program suggests a `Track Generator` folder in your Documents.
+
+## Beside the track
+
+| Surface | What it does |
+|---|---|
+| Exit and apex kerbs | Low and nearly as grippy as the road |
+| Chicane kerbs | Higher, less grip, and they unsettle the car |
+| Tarmac runoff | A little less grip, hardly slows you |
+| Gravel | Little grip and slows you a lot |
+| Grass | Little grip |
+| Barriers | You scrape along them and lose speed, with no damage |
+| Pit lane | Leaves and rejoins on the start straight. An 80 km/h limiter works by itself |
+
+Generated tracks also vary in width and have banked corners. Real Spa keeps its surveyed widths, and has no banking or pit lane.
 
 ## Data credits for `concept/spa.js` and `game/data/spa.json`
 
@@ -74,7 +89,9 @@ Saved tracks are `.track` files. The program suggests a `Track Generator` folder
 | A low push while braking | How hard you are slowing |
 | Brake trigger judders | Locking up: ease off a little |
 | Throttle trigger buzzes | Wheelspin |
-| Rough rumble | Grass |
+| Rough rumble | Grass or gravel |
+| Ridges in one hand | That side is on a kerb |
+| Harsh grinding | Scraping a barrier |
 | Short knock | Gear change up, or a bump |
 
 Vibration and trigger effects can be switched off in the side panel. The full effects need a DualSense on Windows with a USB cable. Without the cable, or with another controller, you get simpler rumble.

@@ -70,6 +70,8 @@ public partial class ControlPanel : PanelContainer
 
     public event Action<bool>? TriggersToggled;
 
+    public event Action<double>? LoudnessChanged;
+
     public string Seed
     {
         get => _seed.Text.Trim();
@@ -80,7 +82,7 @@ public partial class ControlPanel : PanelContainer
 
     public void SetBusy(bool busy) => _busy.Modulate = busy ? Colors.White : Colors.Transparent;
 
-    public void Build(Quality quality, bool hasSpa, bool rumble, bool triggers)
+    public void Build(Quality quality, bool hasSpa, bool rumble, bool triggers, double loudness)
     {
         var seedRow = new HBoxContainer();
         seedRow.AddChild(Ui.Text("Seed"));
@@ -120,6 +122,7 @@ public partial class ControlPanel : PanelContainer
         _rows.AddChild(new HSeparator());
         _rows.AddChild(Ui.Choice("Road colour", RoadColour.Tarmac, c => ColourChanged?.Invoke(c)));
         _rows.AddChild(Ui.Choice("Graphics", quality, q => QualityChanged?.Invoke(q)));
+        _rows.AddChild(Ui.Slider("Sound", loudness, 0, 1, 0.05, v => LoudnessChanged?.Invoke(v)));
         _rows.AddChild(Ui.Pair(
             Ui.Check("Racing line", true, on => LineToggled?.Invoke(on)),
             Ui.Check("Corner numbers", true, on => NumbersToggled?.Invoke(on))));

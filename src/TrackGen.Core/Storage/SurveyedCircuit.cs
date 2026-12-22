@@ -12,7 +12,7 @@ public static class SurveyedCircuit
     public static Circuit Load(string json)
     {
         var track = LoadWithPlanningCar(json);
-        LapSimulator.RunRealCar(track);
+        TrackDetailer.AddDetails(track, shapeRoad: false);
         return track;
     }
 

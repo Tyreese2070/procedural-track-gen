@@ -28,17 +28,25 @@ public sealed class GroundModel
     /// <param name="x">Metres east.</param>
     /// <param name="y">Metres south.</param>
     /// <param name="distance">Distance to the nearest point of the centreline.</param>
-    public double Height(double x, double y, out double distance)
+    public double Height(double x, double y, out double distance) => Height(x, y, out distance, out _, out _);
+
+    /// <param name="x">Metres east.</param>
+    /// <param name="y">Metres south.</param>
+    /// <param name="distance">Distance to the nearest point of the centreline.</param>
+    /// <param name="nearest">Nearest sample, or -1 when the road is too far away to matter.</param>
+    /// <param name="side">1 when the nearest road passes with this point on its right, -1 on its left.</param>
+    internal double Height(double x, double y, out double distance, out int nearest, out int side)
     {
         // Most of the map is too far from the road to be shaped by it, so rule that out with a quick look first.
         double away = RoughDistance(x, y);
         if (away > _track.GroundFlatDistance + _track.GroundBlendDistance)
         {
-            distance = away;
+            (distance, nearest, side) = (away, -1, 1);
             return _track.NaturalGround(x, y);
         }
 
-        int n = _x.Length, nearest = 0;
+        int n = _x.Length;
+        nearest = 0;
         double weights = 0, heights = 0, best = double.PositiveInfinity;
         for (int i = 0; i < n; i++)
         {
@@ -54,6 +62,9 @@ public sealed class GroundModel
 
         // Close to the road use its exact height. Further out, blend smoothly between nearby parts of the lap.
         (distance, double roadHeight) = Project(x, y, nearest);
+        side = ((x - _x[nearest]) * _track.NormalX[nearest]) + ((y - _y[nearest]) * _track.NormalY[nearest]) > 0 ? 1 : -1;
+        double half = side > 0 ? _track.WidthRight[nearest] : _track.WidthLeft[nearest];
+        roadHeight -= _track.Bank[nearest] * side * Math.Min(distance, half);
         double shaped = Maths.Mix(roadHeight, heights / weights, Maths.SmoothStep((distance - 7) / 12));
         double natural = Maths.SmoothStep((distance - _track.GroundFlatDistance) / _track.GroundBlendDistance);
         return natural <= 0 ? shaped : Maths.Mix(shaped, _track.NaturalGround(x, y), natural);

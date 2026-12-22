@@ -201,8 +201,14 @@ public partial class Main : Node3D
     {
         bool rumble = _settings.GetValue("controller", "rumble", true).AsBool();
         bool triggers = _settings.GetValue("controller", "triggers", true).AsBool();
+        _drive.Audio.Loudness = Math.Clamp(_settings.GetValue("sound", "loudness", 0.7).AsDouble(), 0, 1);
         (_drive.Rumble, _drive.TriggerEffects) = (rumble ? 1 : 0, triggers);
-        _panel.Build(quality, hasSpa: Godot.FileAccess.FileExists(SpaFile), rumble, triggers);
+        _panel.Build(quality, hasSpa: Godot.FileAccess.FileExists(SpaFile), rumble, triggers, _drive.Audio.Loudness);
+        _panel.LoudnessChanged += v =>
+        {
+            _drive.Audio.Loudness = v;
+            Remember("sound", "loudness", v);
+        };
         _panel.RumbleToggled += on =>
         {
             _drive.Rumble = on ? 1 : 0;

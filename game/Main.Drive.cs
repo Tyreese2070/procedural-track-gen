@@ -8,7 +8,7 @@ public partial class Main
 {
     private const string DriveHelp =
         "R2 or W: throttle    L2 or S: brake, then reverse\nLeft stick or A/D: steer    Square or C: camera\n" +
-        "Triangle or Backspace: back onto the track\nCreate or R: restart    Options or Esc: stop driving\n";
+        "Triangle or Backspace: back onto the track\nCreate or R: restart    Options or Esc: stop driving\nM: sound on or off\n";
 
     private const double HelpTime = 12;
 
@@ -55,6 +55,9 @@ public partial class Main
         {
             case Key.C:
                 _drive.NextView();
+                break;
+            case Key.M:
+                _drive.Audio.Muted = !_drive.Audio.Muted;
                 break;
             case Key.Backspace:
                 _drive.ResetToTrack();

@@ -2,8 +2,12 @@ namespace TrackGen.Core.Track;
 
 /// <summary>A point on the centreline. The normal points to the driver's right.</summary>
 public readonly record struct TrackPoint(
-    double X, double Y, double Z, double TangentX, double TangentY, double Grade, double WidthRight, double WidthLeft)
+    double X, double Y, double Z, double TangentX, double TangentY, double Grade, double WidthRight, double WidthLeft,
+    double Bank = 0)
 {
+    /// <summary>Road height some way across from the centreline. Positive is to the right.</summary>
+    public double HeightAcross(double offset) => Z - (Bank * offset);
+
     public double NormalX => -TangentY;
 
     public double NormalY => TangentX;
@@ -30,7 +34,8 @@ public sealed class TrackCurve(Circuit track)
             dy / speed,
             Blend(track.Z, i, d) / track.Spacing / speed,
             Blend(track.WidthRight, i, w),
-            Blend(track.WidthLeft, i, w));
+            Blend(track.WidthLeft, i, w),
+            Blend(track.Bank, i, w));
     }
 
     /// <summary>Smoothly reads any per-sample list, such as speed, at a distance along the lap.</summary>
@@ -38,6 +43,20 @@ public sealed class TrackCurve(Circuit track)
     {
         var (i, w, _) = Weights(distance);
         return Blend(values, i, w);
+    }
+
+    /// <summary>Sharpest turn towards one side near a point, measured on the drawn curve itself.</summary>
+    public double TightestBend(double distance, int side)
+    {
+        double most = 0;
+        for (double d = -6; d <= 6; d += 1)
+        {
+            var a = At(distance + d - 0.5);
+            var b = At(distance + d + 0.5);
+            most = Math.Max(most, side * ((a.TangentX * b.TangentY) - (a.TangentY * b.TangentX)));
+        }
+
+        return most;
     }
 
     private static double Blend(double[] v, int i, (double A, double B, double C, double D) w)

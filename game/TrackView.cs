@@ -18,6 +18,10 @@ public partial class TrackView : Node3D
     private readonly ShaderMaterial _road = Load("road");
     private readonly ShaderMaterial _land = Load("land");
     private readonly ShaderMaterial _line = Load("racing_line");
+    private readonly ShaderMaterial _kerb = Load("kerb");
+    private readonly ShaderMaterial _runoff = Load("runoff");
+    private readonly ShaderMaterial _barrier = Load("barrier");
+    private readonly ShaderMaterial _garage = Load("garage");
     private readonly StandardMaterial3D _paint = new() { AlbedoColor = new Color(0.9f, 0.9f, 0.9f), Roughness = 0.8f };
     private Node3D? _lines;
     private Node3D? _numbers;
@@ -81,10 +85,14 @@ public partial class TrackView : Node3D
                 {
                     MeshKind.Road => _road,
                     MeshKind.RacingLine => _line,
-                    MeshKind.StartLine => _paint,
+                    MeshKind.Paint => _paint,
+                    MeshKind.Kerb => _kerb,
+                    MeshKind.Runoff => _runoff,
+                    MeshKind.Barrier => _barrier,
+                    MeshKind.Garage => _garage,
                     _ => _land,
                 },
-                CastShadow = mesh.Kind == MeshKind.Land
+                CastShadow = mesh.Kind is MeshKind.Land or MeshKind.Barrier or MeshKind.Garage
                     ? GeometryInstance3D.ShadowCastingSetting.On
                     : GeometryInstance3D.ShadowCastingSetting.Off,
             };
@@ -166,6 +174,6 @@ internal static class TrackModelExtensions
     {
         var p = model.Curve.At(distance);
         double offset = model.Curve.Read(model.Track.LineOffset, distance);
-        return TrackView.ToGodot(p.X + (p.NormalX * offset), p.Y + (p.NormalY * offset), p.Z + height);
+        return TrackView.ToGodot(p.X + (p.NormalX * offset), p.Y + (p.NormalY * offset), p.HeightAcross(offset) + height);
     }
 }

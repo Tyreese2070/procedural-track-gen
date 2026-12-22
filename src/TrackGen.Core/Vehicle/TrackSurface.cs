@@ -9,16 +9,18 @@ namespace TrackGen.Core.Vehicle;
 /// <param name="Distance">Distance along the lap of the nearest point on the centreline.</param>
 /// <param name="Offset">Distance from the centreline. Positive is to the driver's right.</param>
 /// <param name="PastEdge">Metres beyond the road edge. Negative while on the road.</param>
-public readonly record struct SurfacePoint(double Height, double Distance, double Offset, double PastEdge)
+/// <param name="Kind">What it is made of.</param>
+public readonly record struct SurfacePoint(double Height, double Distance, double Offset, double PastEdge, SurfaceKind Kind)
 {
-    public bool OnRoad => PastEdge <= 0;
+    /// <summary>Inside the track limits. Kerbs and runoff are outside them; the pit lane counts as road.</summary>
+    public bool OnRoad => Kind is SurfaceKind.Road or SurfaceKind.PitLane;
 }
 
 /// <summary>Answers "what is under this wheel?" from the calculated track, not from the 3D triangles.</summary>
-public sealed class TrackSurface(Circuit track, TrackCurve curve, GroundModel ground)
+public sealed class TrackSurface(Circuit track, TrackCurve curve, CrossSection beside)
 {
     public TrackSurface(TrackModel model)
-        : this(model.Track, model.Curve, model.Ground)
+        : this(model.Track, model.Curve, model.Beside)
     {
     }
 
@@ -30,24 +32,40 @@ public sealed class TrackSurface(Circuit track, TrackCurve curve, GroundModel gr
         near = Nearest(x, y, near);
         double s = near * track.Spacing, low = s - track.Spacing, high = s + track.Spacing;
         var p = curve.At(s);
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 5; i++)
         {
-            s = Math.Clamp(s + ((x - p.X) * p.TangentX) + ((y - p.Y) * p.TangentY), low, high);
+            // Outside a corner a long way round the arc is only a short way along the road, and inside it is the reverse.
+            double ahead = ((x - p.X) * p.TangentX) + ((y - p.Y) * p.TangentY), across = ((x - p.X) * p.NormalX) + ((y - p.Y) * p.NormalY);
+            s = Math.Clamp(s + (ahead / Math.Max(0.35, 1 - (curve.Read(track.Curvature, s) * across))), low, high);
             p = curve.At(s);
         }
 
         double offset = ((x - p.X) * p.NormalX) + ((y - p.Y) * p.NormalY);
         double past = offset > 0 ? offset - p.WidthRight : -offset - p.WidthLeft;
         double distance = s - (Math.Floor(s / track.Length) * track.Length);
-        double height = past <= 0 ? p.Z : Maths.Mix(p.Z, Grass(x, y, past), Maths.SmoothStep(past));
-        return new SurfacePoint(height, distance, offset, past);
+        int side = offset > 0 ? 1 : -1;
+        double height = past <= 0 ? p.HeightAcross(offset) : beside.HeightBeyond(p, distance, side, past);
+        return new SurfacePoint(height, distance, offset, past, beside.KindAt(distance, side, past, Math.Abs(offset)));
     }
 
-    /// <summary>Matches the drawn grass, which dips slightly where the verge meets the land.</summary>
-    private double Grass(double x, double y, double past)
+    /// <summary>The barrier on one side, as a distance from the centreline, and how fast it moves away along the lap.</summary>
+    public (double Offset, double Slope) Wall(double distance, int side)
     {
-        double tuck = TrackMeshBuilder.TuckDepth(past), part = past / TrackMeshBuilder.VergeWidth;
-        return ground.Height(x, y) + Math.Max(-tuck, -part * part * (tuck + TrackMeshBuilder.VergeDrop));
+        double[] wall = side > 0 ? track.Right.Wall : track.Left.Wall;
+        double here = curve.Read(wall, distance);
+        return (here, here > TrackSide.NoWall ? 0 : (curve.Read(wall, distance + 1) - curve.Read(wall, distance - 1)) / 2);
+    }
+
+    public PitLane? Pit => track.Pit;
+
+    /// <summary>Height of a kerb here, for how rough it is to drive on.</summary>
+    public double KerbHeight(double distance, bool right) => curve.Read(right ? track.Right.KerbHeight : track.Left.KerbHeight, distance);
+
+    /// <summary>Direction of the road, which barriers run along.</summary>
+    public (double X, double Y) Along(double distance)
+    {
+        var p = curve.At(distance);
+        return (p.TangentX, p.TangentY);
     }
 
     private int Nearest(double x, double y, int from)
@@ -70,7 +88,7 @@ public sealed class TrackSurface(Circuit track, TrackCurve curve, GroundModel gr
                 }
             }
 
-            if (best < 30 * 30)
+            if (best < 55 * 55)
             {
                 return from;
             }

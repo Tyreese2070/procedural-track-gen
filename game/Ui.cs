@@ -57,6 +57,28 @@ internal static class Ui
         return row;
     }
 
+    /// <summary>A label and a slider on one row.</summary>
+    public static HBoxContainer Slider(string text, double value, double min, double max, double step, Action<double> changed)
+    {
+        var slider = new HSlider
+        {
+            MinValue = min,
+            MaxValue = max,
+            Step = step,
+            Value = value,
+            FocusMode = Control.FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(130, 0),
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+        };
+        slider.ValueChanged += v => changed(v);
+        var label = Text(text);
+        label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        var row = new HBoxContainer();
+        row.AddChild(label);
+        row.AddChild(slider);
+        return row;
+    }
+
     /// <summary>A labelled drop-down with one entry per enum value.</summary>
     public static HBoxContainer Choice<T>(string text, T selected, Action<T> changed)
         where T : struct, Enum

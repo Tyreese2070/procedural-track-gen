@@ -28,6 +28,11 @@ public partial class DriveHud : Control
         if (_drive.Active && _drive.Timer is { } timer)
         {
             DrawCar(_drive.State);
+            if (_drive.Limiter)
+            {
+                Write("PIT LIMITER", new Vector2(Size.X / 2, Size.Y - 150), 18, Amber);
+            }
+
             DrawTimes(timer);
             if (_drive.Paused)
             {

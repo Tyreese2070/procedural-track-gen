@@ -322,7 +322,7 @@ public class VehicleTests(ITestOutputHelper output)
 
         track.UpdateNormals();
         var curve = new TrackCurve(track);
-        return (track, curve, new TrackSurface(track, curve, new Land.GroundModel(track, curve)));
+        return (track, curve, new TrackSurface(track, curve, new Land.CrossSection(track, curve, new Land.GroundModel(track, curve))));
     }
 
     private static (Circuit Track, TrackCurve Curve, TrackSurface Surface) Load(string seed, double length, int corners, double elevation)

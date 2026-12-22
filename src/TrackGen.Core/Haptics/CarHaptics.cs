@@ -12,6 +12,8 @@ namespace TrackGen.Core.Haptics;
 /// <param name="WheelSpin">Too much throttle for the grip.</param>
 /// <param name="Ground">Grass and other rough ground.</param>
 /// <param name="Thump">Short knocks: bumps and gear changes.</param>
+/// <param name="KerbLeft">Kerb under the left wheels.</param>
+/// <param name="KerbRight">Kerb under the right wheels.</param>
 /// <param name="Speed">Car speed in m/s, which sets how fast rough ground passes.</param>
 public readonly record struct HapticOutput(
     double Grip,
@@ -23,12 +25,14 @@ public readonly record struct HapticOutput(
     double WheelSpin,
     double Ground,
     double Thump,
+    double KerbLeft,
+    double KerbRight,
     double Speed,
     TriggerEffect Brake,
     TriggerEffect Throttle)
 {
     /// <summary>The heavy motor of plain rumble, for when the fine haptics cannot be used.</summary>
-    public double DeepRumble => Math.Min(1, Math.Max(Math.Max(Ground * 0.6, Thump * 0.6), RearSlide * 0.6));
+    public double DeepRumble => Math.Min(1, Math.Max(Math.Max(Math.Max(Ground, Math.Max(KerbLeft, KerbRight)) * 0.6, Thump * 0.6), RearSlide * 0.6));
 
     /// <summary>The light motor of plain rumble.</summary>
     public double FineRumble => Math.Min(1, Math.Max(Math.Max(Grip * 0.22, FrontSlide * 0.4), Math.Max(LockUp, WheelSpin) * 0.4));
@@ -64,6 +68,7 @@ public sealed class CarHaptics
         var throttle = feel.WheelSpin > 0.12
             ? TriggerEffect.Pulse(1, 2 + (int)Math.Round(4 * feel.WheelSpin), 55)
             : TriggerEffect.Resist(1, 1);
+        double Kerb(double rough) => rough > 0.05 ? moving * (0.35 + (0.65 * rough)) : 0;
         return new HapticOutput(
             Grip: moving * Ramp(feel.CorneringUse, 0.15, 1),
             Side: -Math.Clamp(state.SideAcceleration / 15, -1, 1),
@@ -72,8 +77,10 @@ public sealed class CarHaptics
             Braking: moving * Math.Clamp(-state.ForwardAcceleration / 50, 0, 1) * (state.Brake > 0.02 ? 1 : 0),
             LockUp: moving * Math.Clamp(feel.BrakeSlip * 2, 0, 1),
             WheelSpin: Math.Clamp(feel.WheelSpin * 1.5, 0, 1),
-            Ground: feel.OffRoad * moving * (0.4 + (0.6 * Math.Min(1, state.Speed / 50))),
+            Ground: feel.Scrape > 0.3 ? 1 : feel.OffRoad * moving * (0.4 + (0.6 * Math.Min(1, state.Speed / 50))),
             Thump: Math.Max(_bump, _kick > 0 ? 0.4 : 0),
+            KerbLeft: Kerb(feel.KerbLeft),
+            KerbRight: Kerb(feel.KerbRight),
             Speed: state.Speed,
             brake,
             throttle);
