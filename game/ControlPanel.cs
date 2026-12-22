@@ -66,6 +66,10 @@ public partial class ControlPanel : PanelContainer
 
     public event Action<Quality>? QualityChanged;
 
+    public event Action<bool>? RumbleToggled;
+
+    public event Action<bool>? TriggersToggled;
+
     public string Seed
     {
         get => _seed.Text.Trim();
@@ -76,7 +80,7 @@ public partial class ControlPanel : PanelContainer
 
     public void SetBusy(bool busy) => _busy.Modulate = busy ? Colors.White : Colors.Transparent;
 
-    public void Build(Quality quality, bool hasSpa)
+    public void Build(Quality quality, bool hasSpa, bool rumble, bool triggers)
     {
         var seedRow = new HBoxContainer();
         seedRow.AddChild(Ui.Text("Seed"));
@@ -116,8 +120,12 @@ public partial class ControlPanel : PanelContainer
         _rows.AddChild(new HSeparator());
         _rows.AddChild(Ui.Choice("Road colour", RoadColour.Tarmac, c => ColourChanged?.Invoke(c)));
         _rows.AddChild(Ui.Choice("Graphics", quality, q => QualityChanged?.Invoke(q)));
-        _rows.AddChild(Ui.Check("Racing line", on => LineToggled?.Invoke(on)));
-        _rows.AddChild(Ui.Check("Corner numbers", on => NumbersToggled?.Invoke(on)));
+        _rows.AddChild(Ui.Pair(
+            Ui.Check("Racing line", true, on => LineToggled?.Invoke(on)),
+            Ui.Check("Corner numbers", true, on => NumbersToggled?.Invoke(on))));
+        _rows.AddChild(Ui.Pair(
+            Ui.Check("Rumble", rumble, on => RumbleToggled?.Invoke(on)),
+            Ui.Check("Trigger effects", triggers, on => TriggersToggled?.Invoke(on))));
     }
 
     public void ShowFacts(Circuit t, bool real)
