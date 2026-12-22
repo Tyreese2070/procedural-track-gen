@@ -7,7 +7,7 @@ One desktop program: generate a circuit, drive it, edit it.
 - [x] Stage 2: Port the generator
 - [x] Stage 3: Plain 3D track (checkpoint)
 - [x] Stage 4: First drive
-- [ ] Stage 5: Controller feedback (checkpoint)
+- [x] Stage 5: Controller feedback (checkpoint)
 - [ ] Stage 6: Judge the layouts
 - [ ] Stage 7: Track detail (checkpoint)
 - [ ] Stage 8: Editing (checkpoint)
