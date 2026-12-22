@@ -68,6 +68,10 @@ public class DetailTests(ITestOutputHelper output)
     [InlineData("1")]
     [InlineData("2")]
     [InlineData("spa")]
+    [InlineData("Crossover:1")]
+    [InlineData("Crossover:2")]
+    [InlineData("BankedCorner:1")]
+    [InlineData("Corkscrew:1")]
     public void TheCarDrivesOnWhatIsDrawn(string seed)
     {
         var model = Model(seed);
@@ -76,8 +80,12 @@ public class DetailTests(ITestOutputHelper output)
         string where = "";
         foreach (var mesh in model.Meshes.Where(m => m.Kind is MeshKind.Kerb or MeshKind.Runoff or MeshKind.Road || m.Name.StartsWith("GRASS")))
         {
-            int near = -1;
             var used = mesh.Indices.ToHashSet();
+
+            // Start on the right part of the lap, because two roads can pass over the same spot.
+            int pieces = model.Meshes.Count(m => m.Kind == MeshKind.Road), piece = int.Parse(mesh.Name[^2..]), first = used.Count == 0 ? 0 : used.Min();
+            int near = Enumerable.Range(piece * model.Track.Count / pieces, (model.Track.Count / pieces) + 1).Select(i => i % model.Track.Count)
+                .MinBy(i => Maths.Hypot(model.Track.X[i] - mesh.Positions[first * 3], model.Track.Y[i] - mesh.Positions[(first * 3) + 1]));
             for (int v = 0; v < mesh.VertexCount; v++)
             {
                 if (!used.Contains(v))
@@ -101,7 +109,7 @@ public class DetailTests(ITestOutputHelper output)
             foreach (int side in new[] { 1, -1 })
             {
                 double? last = null;
-                int near = -1;
+                int near = surface.Sample(s);
                 double limit = Math.Min(surface.Wall(s, side).Offset, 45);
                 for (double across = 5; across < limit; across += 0.1)
                 {
@@ -121,6 +129,8 @@ public class DetailTests(ITestOutputHelper output)
     [InlineData("1")]
     [InlineData("3")]
     [InlineData("spa")]
+    [InlineData("Crossover:1")]
+    [InlineData("Crossover:2")]
     public void BarriersCanNeverBePassed(string seed)
     {
         var model = Model(seed);
@@ -293,7 +303,10 @@ public class DetailTests(ITestOutputHelper output)
         }
         else
         {
-            track = TrackGenerator.Generate(seed, new TrackWeights(), TestContext.Current.CancellationToken)!;
+            // "Crossover:1" is seed 1 with that feature.
+            string[] parts = seed.Split(':');
+            var weights = parts.Length < 2 ? new TrackWeights() : new TrackWeights(Feature: Enum.Parse<TrackFeature>(parts[0]));
+            track = TrackGenerator.Generate(parts[^1], weights, TestContext.Current.CancellationToken)!;
         }
 
         return TrackMeshBuilder.Build(track, TestContext.Current.CancellationToken);

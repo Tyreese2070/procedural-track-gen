@@ -123,7 +123,7 @@ public static class DesignBuilder
             Weights = design.Weights,
             GeneratorVersion = TrackGenerator.Version,
             Design = design,
-            Direction = Math.Sign(shape.Corners.Sum(c => c.Turn)),
+            Direction = Way(shape),
             StartStraight = shape.Corners[0].Start,
             StartLine = shape.Corners[0].Start * 0.55,
         };
@@ -132,6 +132,13 @@ public static class DesignBuilder
         shape.Curvature.CopyTo(track.Curvature, 0);
         track.UpdateNormals();
         return track;
+    }
+
+    /// <summary>1 for clockwise, -1 for anticlockwise. A figure of eight is both, so there the first corner decides.</summary>
+    private static int Way(DesignShape shape)
+    {
+        double turn = shape.Corners.Sum(c => c.Turn);
+        return Math.Sign(Crossing.IsFigureOfEight(turn) ? shape.Corners[0].Turn : turn) >= 0 ? 1 : -1;
     }
 
     /// <summary>Moves each corner until its middle lies where it should, making up for the easing of the road.</summary>
@@ -178,6 +185,14 @@ public static class DesignBuilder
         {
             track.Z[i] = profile.Z[i] + lift[i];
             track.Grade[i] = profile.Grade[i] + ((lift[(i + 1) % n] - lift[i]) / track.Spacing);
+        }
+
+        if (RoadProfile.MakeBridge(track, track.Z)) // raised and lowered corners may have closed the gap
+        {
+            for (int i = 0; i < n; i++)
+            {
+                track.Grade[i] = (track.Z[(i + 1) % n] - track.Z[i]) / track.Spacing;
+            }
         }
 
         track.Earthworks = profile.Earthworks;

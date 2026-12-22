@@ -80,7 +80,7 @@ internal static class Ui
     }
 
     /// <summary>A labelled drop-down with one entry per enum value.</summary>
-    public static HBoxContainer Choice<T>(string text, T selected, Action<T> changed)
+    public static HBoxContainer Choice<T>(string text, T selected, Action<T> changed, Func<T, string>? name = null)
         where T : struct, Enum
     {
         T[] values = Enum.GetValues<T>();
@@ -88,7 +88,7 @@ internal static class Ui
         list.AddThemeFontSizeOverride("font_size", FontSize);
         foreach (T value in values)
         {
-            list.AddItem(value.ToString());
+            list.AddItem(name?.Invoke(value) ?? value.ToString());
         }
 
         list.Selected = Array.IndexOf(values, selected);

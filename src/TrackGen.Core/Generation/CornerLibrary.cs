@@ -7,14 +7,15 @@ namespace TrackGen.Core.Generation;
 internal static class CornerLibrary
 {
     public static bool IsBraking(CornerModule m) =>
-        m is CornerModule.Hairpin or CornerModule.Heavy or CornerModule.Chicane or CornerModule.Combo;
+        m is CornerModule.Hairpin or CornerModule.Heavy or CornerModule.Chicane or CornerModule.Combo or CornerModule.Corkscrew;
 
     /// <summary>How often a type may appear in one lap, or null for no particular limit.</summary>
     public static int? Limit(CornerModule m) => m switch
     {
         CornerModule.Hairpin or CornerModule.Chicane or CornerModule.Esses
             or CornerModule.DoubleApex or CornerModule.Combo => 2,
-        CornerModule.Stadium or CornerModule.Compression => 1,
+        CornerModule.Stadium or CornerModule.Compression or CornerModule.Banked or CornerModule.Corkscrew
+            or CornerModule.LongCorner or CornerModule.Opening => 1,
         _ => null,
     };
 
@@ -91,6 +92,24 @@ internal static class CornerLibrary
             Corner(-r.Range(130, 165), r.Range(28, 42)), Gap(r, 70, 150),
             Corner(r.Range(35, 60), r.Range(70, 110)), Gap(r, 40, 90),
             Corner(r.Range(75, 110), r.Range(35, 55)),
+        ],
+        CornerModule.Banked => [Corner(r.Range(115, 165), r.Range(75, 115))],
+        CornerModule.Corkscrew =>
+        [
+            Corner(-r.Range(60, 80), r.Range(28, 38)), Gap(r, 18, 32),
+            Corner(r.Range(65, 85), r.Range(30, 42)),
+        ],
+        CornerModule.LongCorner =>
+        [
+            Corner(r.Range(36, 50), r.Range(130, 175)), Gap(r, 14, 26),
+            Corner(r.Range(36, 50), r.Range(120, 160)), Gap(r, 14, 26),
+            Corner(r.Range(36, 50), r.Range(120, 160)), Gap(r, 14, 26),
+            Corner(r.Range(32, 46), r.Range(140, 190)),
+        ],
+        CornerModule.Opening =>
+        [
+            Corner(r.Range(80, 98), r.Range(68, 88)), Gap(r, 8, 14),
+            Corner(r.Range(62, 80), r.Range(180, 240)),
         ],
         _ => throw new ArgumentOutOfRangeException(nameof(module)),
     };

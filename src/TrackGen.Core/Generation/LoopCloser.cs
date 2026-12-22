@@ -8,6 +8,9 @@ internal static class LoopCloser
     public static bool Close(List<LayoutElement> elements)
     {
         int n = elements.Count;
+
+        // One full circle, or none at all for a figure of eight.
+        double target = Math.Round(elements.Sum(e => e.Kind == ElementKind.Straight ? 0 : e.Angle) / (2 * Math.PI)) * 2 * Math.PI;
         var endX = new double[n];
         var endY = new double[n];
         var endH = new double[n];
@@ -38,7 +41,7 @@ internal static class LoopCloser
                 (endX[i], endY[i], endH[i]) = (x, y, h);
             }
 
-            double turn = h - (2 * Math.PI);
+            double turn = h - target;
             if (Maths.Hypot(x, y) < 0.5 && Math.Abs(turn) < 1e-4)
             {
                 return true;

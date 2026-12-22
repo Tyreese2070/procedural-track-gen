@@ -46,6 +46,9 @@ public sealed class Circuit
     public const double SampleSpacing = 4;
     public const double DefaultWidth = 14;
 
+    private Crossing? _crossing;
+    private bool _lookedForCrossing;
+
     internal Circuit(int count, double spacing, double length, List<CornerInfo> corners)
     {
         Count = count;
@@ -181,7 +184,45 @@ public sealed class Circuit
     /// <summary>Over this further distance the land returns to its natural height.</summary>
     public double GroundBlendDistance { get; internal set; } = 230;
 
+    /// <summary>True where the road is carried by the bridge.</summary>
+    /// <param name="distance">Metres along the lap.</param>
+    /// <param name="beyond">Metres to add at both ends of the bridge.</param>
+    internal bool OnBridge(double distance, double beyond = 0) =>
+        Bridge is { } b && Math.Abs(distance - (Math.Floor(distance / Length) * Length) - b.Upper) < Crossing!.HalfSpan + beyond;
+
     internal double Drift { get; set; }
+
+    internal bool IsFigureOfEight => Crossing.IsFigureOfEight(Curvature.Sum() * Spacing);
+
+    /// <summary>Where the lap passes over itself, or null for a lap that never does.</summary>
+    public Crossing? Crossing
+    {
+        get
+        {
+            if (!_lookedForCrossing)
+            {
+                (_crossing, _lookedForCrossing) = (IsFigureOfEight ? Crossing.Find(X, Y, Spacing) : null, true);
+            }
+
+            return _crossing;
+        }
+    }
+
+    /// <summary>Where the upper and lower road pass the bridge, or null when there is none. Needs finished heights.</summary>
+    public (double Upper, double Lower)? Bridge
+    {
+        get
+        {
+            if (Crossing is not { } c)
+            {
+                return null;
+            }
+
+            double At(double s) => Z[Maths.Wrap(Maths.Round(s / Spacing), Count)];
+            return At(c.First) > At(c.Second) ? (c.First, c.Second) : (c.Second, c.First);
+        }
+    }
+
 
     internal void UpdateNormals()
     {

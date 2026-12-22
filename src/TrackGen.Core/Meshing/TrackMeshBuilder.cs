@@ -43,13 +43,18 @@ public static partial class TrackMeshBuilder
         meshes.AddRange(pieces.SelectMany(p => p));
         meshes.Add(Paint(track, curve, beside));
         AddPitWall(meshes, track, curve, beside);
+        if (BridgeMesh.Create(track, curve, ground) is { } bridge)
+        {
+            meshes.Add(bridge);
+        }
+
         cancel.ThrowIfCancellationRequested();
         AddLand(meshes, track, ground, beside, cancel);
         var (trackside, planting) = scenery.GetAwaiter().GetResult();
         if (trackside.Garages is { } garages)
         {
             string walls = garages.Side > 0 ? "WALL_R" : "WALL_L";
-            meshes = [.. meshes.Select(m => m.Name.StartsWith(walls, StringComparison.Ordinal) ? Without(m, garages.From, garages.To) : m)];
+            meshes = [.. meshes.Select(m => m.Name.StartsWith(walls, StringComparison.Ordinal) ? Without(m, garages.From, garages.To) : m).Where(m => m.Indices.Length > 0)];
         }
 
         meshes.AddRange(trackside.Meshes);

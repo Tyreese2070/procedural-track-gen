@@ -10,7 +10,7 @@ internal static class LayoutBuilder
     public static Circuit? Build(List<LayoutElement> elements)
     {
         var track = Sample(elements);
-        if (track.Drift > 60 || Clearance(track) < MinClearance)
+        if (track.Drift > 60 || (track.IsFigureOfEight && !CrossesWell(track)) || Clearance(track) < MinClearance)
         {
             return null;
         }
@@ -18,6 +18,9 @@ internal static class LayoutBuilder
         track.UpdateNormals();
         return HasPitSpace(track) ? track : null;
     }
+
+    private static bool CrossesWell(Circuit track) =>
+        track.Crossing is { } c && c.Problem(track.Curvature, track.Spacing, track.StartStraight, Crossing.TightestGenerated) is null;
 
     public static Circuit Sample(List<LayoutElement> elements)
     {
@@ -97,6 +100,7 @@ internal static class LayoutBuilder
     {
         const int Step = 5;
         int n = track.Count;
+        var crossing = track.Crossing;
         double skip = 240 / track.Spacing, min = double.PositiveInfinity;
         for (int i = 0; i < n; i += Step)
         {
@@ -104,7 +108,7 @@ internal static class LayoutBuilder
             for (int j = 0; j < n; j += Step)
             {
                 int d = Math.Abs(i - j);
-                if (Math.Min(d, n - d) < skip)
+                if (Math.Min(d, n - d) < skip || (crossing is not null && crossing.Excuses(i * track.Spacing, j * track.Spacing)))
                 {
                     continue;
                 }

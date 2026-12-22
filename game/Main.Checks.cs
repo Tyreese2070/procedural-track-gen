@@ -55,6 +55,15 @@ public partial class Main
             _camera.LookAtFromPosition(eye, _view.Model.OnRacingLine(from + 45, 0));
         }
 
+        else if (view.StartsWith("bridge:", StringComparison.Ordinal))
+        {
+            // --view=bridge:-60:4 looks along the lower road at the bridge, from 60 metres before it and 4 metres up.
+            string[] parts = view.Split(':');
+            double below = _view.Model.Track.Bridge!.Value.Lower;
+            _camera.ProcessMode = ProcessModeEnum.Disabled;
+            _camera.LookAtFromPosition(_view.Model.OnRacingLine(below + double.Parse(parts[1]), double.Parse(parts[2])), _view.Model.OnRacingLine(below, 4));
+        }
+
         else if (view.StartsWith("prop:", StringComparison.Ordinal))
         {
             // --view=prop:Grandstand:2:-25:6 looks at the third grandstand from 25 metres in front of it and 6 metres up.

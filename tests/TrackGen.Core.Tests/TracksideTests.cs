@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using TrackGen.Core.Generation;
 using TrackGen.Core.Land;
+using TrackGen.Core.Meshing;
 using TrackGen.Core.Scenery;
 using TrackGen.Core.Track;
 
@@ -71,6 +72,24 @@ public class TracksideTests(ITestOutputHelper output)
             Assert.NotEmpty(m.Indices);
             Assert.All(m.Positions, v => Assert.True(float.IsFinite(v)));
             Assert.Equal(m.VertexCount * 4, m.Colours.Length);
+        }
+    }
+
+    [Fact]
+    public void NothingIsBuiltOnAFigureOfEight()
+    {
+        for (int seed = 1; seed <= 25; seed++)
+        {
+            var track = TrackGenerator.Generate($"{seed}", new TrackWeights(Feature: TrackFeature.Crossover), Cancel)!;
+            var model = TrackMeshBuilder.Build(track, Cancel);
+            foreach (var p in model.Trackside.Props)
+            {
+                var (width, depth) = Prop.Size(p.Kind);
+                foreach (var (x, y) in (ReadOnlySpan<(double, double)>)[p.At(-width / 2, 0), p.At(width / 2, 0), p.At(-width / 2, depth), p.At(width / 2, depth)])
+                {
+                    CheckSpot(track, p, x, y, $"Seed {seed}: {p}");
+                }
+            }
         }
     }
 

@@ -127,7 +127,7 @@ public sealed class Car(TrackSurface surface)
             Pitch = Math.Atan(p.Grade),
             Gear = 1,
         };
-        Array.Fill(_near, -1);
+        Array.Fill(_near, surface.Sample(distance)); // known, because two roads can pass over the same spot
         _shifting = 0;
         Feel = default;
         ReadSurface();

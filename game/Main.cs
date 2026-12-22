@@ -80,6 +80,7 @@ public partial class Main : Node3D
         SetQuality(quality);
 
         _panel.Seed = args.GetValueOrDefault("seed", "1");
+        _panel.Feature = Enum.Parse<TrackGen.Core.Generation.TrackFeature>(args.GetValueOrDefault("feature", "None"), ignoreCase: true);
         Start(spa: args.ContainsKey("spa"));
         RunChecks(args);
     }

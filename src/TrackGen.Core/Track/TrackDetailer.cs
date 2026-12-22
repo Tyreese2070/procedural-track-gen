@@ -11,6 +11,8 @@ internal static class TrackDetailer
     private const double MostSlope = 0.5; // how fast barriers and runoff may move away from the road, per metre
     private const double VergeToWall = 8;
     private const double LaneOffset = 18.5;
+    private const double SteepBank = 16;
+    private const double BridgeWall = 1.25;
 
     /// <summary>Adds everything to a track that already has its layout, heights and planning speeds.</summary>
     /// <param name="shapeRoad">False for surveyed circuits, whose real widths are kept.</param>
@@ -71,7 +73,10 @@ internal static class TrackDetailer
         }
     }
 
-    /// <summary>Corners lean inwards by up to 5 degrees, more when they are tight, and level out on the straights.</summary>
+    /// <summary>
+    /// Corners lean inwards by up to 5 degrees, more when they are tight, and level out on the straights. Banked corners
+    /// lean far more, and take longer to get there.
+    /// </summary>
     private static void SetBanking(Circuit track)
     {
         var bank = track.Curvature.Select(k =>
@@ -87,7 +92,27 @@ internal static class TrackDetailer
             }
         }
 
-        Maths.WrapBlur(Maths.WrapBlur(bank, 5), 5).CopyTo(track.Bank, 0);
+        bank = Maths.WrapBlur(Maths.WrapBlur(bank, 5), 5);
+        for (int k = 0; k < track.Corners.Count; k++)
+        {
+            var c = track.Corners[k];
+            if (c.Module != CornerModule.Banked || c.Bank is not null)
+            {
+                continue;
+            }
+
+            double steep = Math.Sign(c.Angle) * Math.Tan(SteepBank * Maths.Degree);
+            double before = Math.Clamp(c.Start - (k > 0 ? track.Corners[k - 1].End : 0), 50, 110);
+            double after = Math.Clamp((k + 1 < track.Corners.Count ? track.Corners[k + 1].Start : track.Length) - c.End, 50, 110);
+            foreach (int i in Samples(track, c.Start - before, c.End + after))
+            {
+                double s = i * track.Spacing;
+                double part = Math.Min(Maths.SmoothStep((s - c.Start + before) / (before + 20)), Maths.SmoothStep((c.End + after - s) / (after + 20)));
+                bank[i] = Maths.Mix(bank[i], steep, part);
+            }
+        }
+
+        bank.CopyTo(track.Bank, 0);
     }
 
     /// <summary>Kerbs go where the racing line touches the edge of the road: entry, apex and exit.</summary>
@@ -175,6 +200,11 @@ internal static class TrackDetailer
 
             double runoff = side.Runoff[i] > 0 ? gap + side.Runoff[i] + 1.5 : 0;
             wall[i] = width[i] + Math.Max(VergeToWall, side.Kerb[i] + runoff);
+            if (track.OnBridge(i * track.Spacing, 24))
+            {
+                (side.Kerb[i], side.KerbHeight[i], side.Runoff[i], wall[i]) = (0, 0, 0, width[i] + BridgeWall);
+            }
+
             wall[i] = Math.Min(Math.Max(wall[i], lane > 0 ? lane + PitLane.HalfWidth + 4 : 0), room[i]);
         }
 
@@ -185,7 +215,7 @@ internal static class TrackDetailer
         {
             double free = Math.Min(wall[i] - 1, fold[i] - 3) - width[i] - side.Kerb[i] - (TrackSide.GravelGap * (1 - side.Tarmac[i]));
             side.Runoff[i] = Math.Max(0, Math.Min(side.Runoff[i], free));
-            wall[i] = Math.Max(wall[i], width[i] + 1.2);
+            wall[i] = track.OnBridge(i * track.Spacing, 20) ? width[i] + BridgeWall : Math.Max(wall[i], width[i] + 1.2);
         }
 
         // No slivers of runoff, and no sudden ends.

@@ -135,6 +135,15 @@ public sealed partial class Trackside
             Fence(c.Start - 30, c.End + 60, -Math.Sign(c.Angle));
         }
 
+        if (_track.Bridge is { } bridge)
+        {
+            double half = _track.Crossing!.HalfSpan + 12;
+            Fence(bridge.Upper - half, bridge.Upper + half, 1);
+            Fence(bridge.Upper - half, bridge.Upper + half, -1);
+            var p = _curve.At(bridge.Lower);
+            _clear.Add((p.X, p.Y, half));
+        }
+
         if (_track.Pit is { } pit)
         {
             Fence(pit.Start + 40, pit.End, -pit.Side);

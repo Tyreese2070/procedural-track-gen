@@ -23,6 +23,7 @@ public partial class TrackView : Node3D
     private readonly ShaderMaterial _kerb = Load("kerb", "concrete");
     private readonly ShaderMaterial _runoff = Load("runoff", "gravel", "asphalt", "grass");
     private readonly ShaderMaterial _barrier = Load("barrier", "concrete");
+    private readonly ShaderMaterial _bridge = Load("bridge", "concrete");
     private readonly ShaderMaterial _sea = Load("sea");
     private readonly ShaderMaterial _fence = Load("fence");
     private readonly StandardMaterial3D _paint = new() { AlbedoColor = new Color(0.9f, 0.9f, 0.9f), Roughness = 0.8f };
@@ -120,10 +121,11 @@ public partial class TrackView : Node3D
                     MeshKind.Runoff or MeshKind.Service => _runoff,
                     MeshKind.Barrier => _barrier,
                     MeshKind.Fence => _fence,
+                    MeshKind.Bridge => _bridge,
                     MeshKind.Sea => _sea,
                     _ => _land,
                 },
-                CastShadow = mesh.Kind is MeshKind.Land or MeshKind.Barrier
+                CastShadow = mesh.Kind is MeshKind.Land or MeshKind.Barrier or MeshKind.Bridge
                     ? GeometryInstance3D.ShadowCastingSetting.On
                     : GeometryInstance3D.ShadowCastingSetting.Off,
             };

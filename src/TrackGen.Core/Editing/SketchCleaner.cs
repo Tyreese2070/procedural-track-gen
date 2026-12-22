@@ -60,7 +60,7 @@ public static class SketchCleaner
         design = GoesRoundOnce(design) ? design : rough; // where corners run straight into each other, fitting can go wrong
         if (!GoesRoundOnce(design))
         {
-            throw new ArgumentException("The lap may not cross itself.");
+            throw new ArgumentException("The lap may cross itself once at most, like a figure of eight.");
         }
 
         design = StartOnLongestStraight(design);
@@ -100,9 +100,14 @@ public static class SketchCleaner
         return design;
     }
 
-    /// <summary>A lap that never crosses itself turns through exactly one circle.</summary>
-    private static bool GoesRoundOnce(TrackDesign design) =>
-        Math.Abs(Math.Abs(CornerChain.Solve(design.Corners).Sum(a => a.Turn)) - (2 * Math.PI)) < 0.05;
+    /// <summary>
+    /// A lap that never crosses itself turns through exactly one circle. A figure of eight does not turn at all.
+    /// </summary>
+    private static bool GoesRoundOnce(TrackDesign design)
+    {
+        double turn = Math.Abs(CornerChain.Solve(design.Corners).Sum(a => a.Turn));
+        return Math.Abs(turn - (2 * Math.PI)) < 0.05 || turn < 0.05;
+    }
 
     /// <summary>Joins the ends, spaces the points evenly and takes out the shake of the hand.</summary>
     private static (double[] X, double[] Y) Even(IReadOnlyList<MapPoint> line)
@@ -251,18 +256,14 @@ public static class SketchCleaner
     private static TrackDesign StartOnLongestStraight(TrackDesign design)
     {
         var shape = DesignShape.Create(design);
-        int best = 0;
-        double longest = 0;
-        for (int i = 0; i < design.Corners.Length; i++)
+        double Gap(int i)
         {
             int next = design.Next(i);
-            double gap = shape.Corners[next].Start - shape.Corners[i].End + (next == 0 ? shape.Length : 0);
-            if (gap > longest)
-            {
-                (longest, best) = (gap, i);
-            }
+            return shape.Corners[next].Start - shape.Corners[i].End + (next == 0 ? shape.Length : 0);
         }
 
-        return DesignEdits.StartAfter(design, best);
+        // Where a lap crosses itself, some straights are too close to the bridge. Without any that fits, the longest will do.
+        TrackDesign[] all = [.. Enumerable.Range(0, design.Corners.Length).OrderByDescending(Gap).Select(i => DesignEdits.StartAfter(design, i))];
+        return (shape.Crossing is null ? null : all.FirstOrDefault(d => DesignShape.Create(d).Problem is null)) ?? all[0];
     }
 }

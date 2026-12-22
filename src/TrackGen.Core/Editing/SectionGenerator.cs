@@ -62,13 +62,14 @@ public static class SectionGenerator
         int count = last - first + 1;
         double oldLength = Path(old.Skip(first).Take(count).SelectMany(c => c.Points));
         var found = new List<TrackDesign>();
+        bool figureOfEight = Track.Crossing.IsFigureOfEight(CornerChain.Solve(old).Sum(a => a.Turn));
         List<DesignCorner>? source = null;
         for (int tries = 0; tries < Tries && found.Count < Wanted; tries++)
         {
             if (tries % 64 == 0)
             {
                 cancel.ThrowIfCancellationRequested();
-                source = Compose(r, design.Weights) ?? source;
+                source = Compose(r, design.Weights with { Feature = TrackFeature.None }) ?? source;
             }
 
             if (source is null)
@@ -93,7 +94,7 @@ public static class SectionGenerator
             }
 
             var next = design with { Corners = [.. old[..first], .. placed, .. old[(last + 1)..]] };
-            if (Drivable(next, first, placed.Count))
+            if (Drivable(next, first, placed.Count, figureOfEight))
             {
                 found.Add(next);
             }
@@ -138,7 +139,7 @@ public static class SectionGenerator
         return [.. piece.Select(corner => corner with { Points = [.. corner.Points.Select(Move)] })];
     }
 
-    private static bool Drivable(TrackDesign design, int first, int count)
+    private static bool Drivable(TrackDesign design, int first, int count, bool figureOfEight)
     {
         double total = 0;
         foreach (var arc in CornerChain.Solve(design.Corners))
@@ -159,8 +160,8 @@ public static class SectionGenerator
             }
         }
 
-        // A lap that never crosses itself turns through exactly one circle.
-        if (Math.Abs(Math.Abs(total) - (2 * Math.PI)) > 0.01)
+        // A lap that never crosses itself turns through exactly one circle, and a figure of eight not at all.
+        if (Math.Abs(Math.Abs(total) - (figureOfEight ? 0 : 2 * Math.PI)) > 0.01)
         {
             return false;
         }
