@@ -124,6 +124,7 @@ public static class TrackFile
         track.UpdateNormals();
         track.UpdateHeightStats();
         LapSimulator.Run(track);
+        LapSimulator.RunRealCar(track);
         return track;
     }
 

@@ -20,6 +20,18 @@ public static class TrackGenerator
     /// </summary>
     public static Circuit? Generate(string seed, TrackWeights weights, CancellationToken cancel = default)
     {
+        var track = GenerateWithPlanningCar(seed, weights, cancel);
+        if (track is not null)
+        {
+            LapSimulator.RunRealCar(track);
+        }
+
+        return track;
+    }
+
+    /// <summary>The track as the browser version makes it, with lap times from the simple planning car.</summary>
+    internal static Circuit? GenerateWithPlanningCar(string seed, TrackWeights weights, CancellationToken cancel)
+    {
         weights = weights.Clamped();
         int corners = weights.Corners, comfortable = Maths.Round(weights.Length * 2.8);
         for (int attempt = 0; attempt < 12; attempt++)

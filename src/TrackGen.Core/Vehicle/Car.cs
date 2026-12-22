@@ -46,25 +46,21 @@ public sealed class Car(TrackSurface surface)
     private const double GravityHeight = 0.3;
     private const double Inertia = 1150;
 
-    // These match the lap simulator, so its lap times are a fair target. In slow corners the car has some extra grip,
-    // mostly at the front, so the nose follows the steering instead of pushing wide.
-    private const double Grip = 1.8;
-    private const double Downforce = 0.0034;
-    private const double Drag = 0.0012;
-    private const double Power = 940;
-
-    private const double SlowFrontGrip = 0.22;
-    private const double SlowRearGrip = 0.14;
+    // Balance: a little more bite at the front in slow corners, and a rear that holds on slightly better at speed.
+    private const double SlowFrontGrip = 0.08;
+    private const double RearGrip = 1.1;
 
     // The most cornering grip the rear tyres give up when driving hard, which helps the car turn on the throttle.
     private const double ThrottleRotation = 0.12;
 
-    private const double PeakSlip = 0.12;
+    private const double PeakSlip = 0.105;
     private const double FullLock = 0.5;
-    private const double BrakePower = 55;
+    // Tyres brake slightly less well than they corner, and put power down a little less well again.
+    private const double BrakeGrip = 0.9;
+    private const double DriveGrip = 0.78;
     private const double GrassGrip = 0.5;
     private const double ShiftTime = 0.05;
-    private const double StabilityHelp = 9;
+    private const double StabilityHelp = 14;
     private const double SwingDamping = 8;
     private const double SpringRate = 1000;
     private const double DamperRate = 45;
@@ -122,7 +118,7 @@ public sealed class Car(TrackSurface surface)
 
         // The wheel turns quickly but not instantly.
         double wanted = SteerAngle(Math.Clamp(input.Steer, -1, 1));
-        double rate = Math.Max(0.25, SteerLimit(Math.Sign(input.Steer)) * Maths.Mix(3.5, 7, Slowness(c.Speed))) * dt;
+        double rate = Math.Max(0.25, SteerLimit(Math.Sign(input.Steer)) * Maths.Mix(5, 8, Slowness(c.Speed))) * dt;
         c.Steer += Math.Clamp(wanted - c.Steer, -rate, rate);
 
         ReadSurface();
@@ -132,7 +128,7 @@ public sealed class Car(TrackSurface surface)
         double groundRise = (slopeForward * c.Forward) + (slopeRight * c.Sideways);
 
         // One spring for the whole car: crests make it light, dips press it down.
-        double v2 = (c.Forward * c.Forward) + (c.Sideways * c.Sideways), push = Downforce * v2;
+        double v2 = (c.Forward * c.Forward) + (c.Sideways * c.Sideways), push = CarData.Downforce * v2;
         double support = Math.Max(0, Maths.Gravity + push + (SpringRate * (height - c.Z)) + (DamperRate * (groundRise - c.Up)));
         c.Up += (support - Maths.Gravity - push) * dt;
 
@@ -143,9 +139,9 @@ public sealed class Car(TrackSurface surface)
         double leanRight = Math.Clamp(-GravityHeight * c.SideAcceleration / (2 * HalfTrack * pressing), -0.4, 0.4);
 
         double slow = Slowness(Math.Sqrt(v2));
-        double frontGrip = Grip * (1 + (SlowFrontGrip * slow)), rearGrip = Grip * (1.08 + (SlowRearGrip * slow));
+        double friction = CarData.Friction(support), frontGrip = friction * (1 + (SlowFrontGrip * slow)), rearGrip = friction * RearGrip;
         var (drive, reversing) = Engine(ref c, dt);
-        double braking = reversing ? 0 : c.Brake * BrakePower;
+        double braking = reversing ? 0 : c.Brake * CarData.BrakePower;
         double forward = 0, sideways = 0, turning = 0;
         for (int i = 0; i < 4; i++)
         {
@@ -170,7 +166,7 @@ public sealed class Car(TrackSurface surface)
             double stop = (braking * share) + (Wheels[i].OnRoad ? 0 : 3.5 * share);
             push2 -= Math.Sign(roll) * Math.Min(stop, Math.Abs(roll) / dt * share);
             double spare = Math.Sqrt(Math.Max(0, (grip * grip) - (side * side)));
-            spare = Math.Min(spare, grip * Grip * (front ? 1 : 1.08) / (front ? frontGrip : rearGrip)); // the extra is for cornering only
+            spare = Math.Min(spare, grip * (push2 > 0 ? DriveGrip : BrakeGrip));
             push2 = Math.Clamp(push2, -spare, spare);
 
             double fx = (push2 * cos) - (side * sin), fy = (push2 * sin) + (side * cos);
@@ -187,11 +183,11 @@ public sealed class Car(TrackSurface surface)
 
         // Stability help: once the rear tyres slide, turn the car back towards where it is being steered.
         double rearSlip = Math.Abs(Math.Atan2(c.Sideways - (TailToMiddle * c.YawRate), Math.Max(Math.Abs(c.Forward), 5)));
-        double steered = Math.Clamp(c.Forward * Math.Tan(c.Steer) / Wheelbase, -1, 1) * Math.Min(1, Grip * (Maths.Gravity + push) / Math.Max(speed, 1));
+        double steered = Math.Clamp(c.Forward * Math.Tan(c.Steer) / Wheelbase, -1, 1) * Math.Min(1, CarData.Cornering(speed) / Math.Max(speed, 1));
         turning += StabilityHelp * Maths.SmoothStep((rearSlip - (0.6 * PeakSlip)) / PeakSlip) * (steered - c.YawRate);
 
-        forward -= Drag * speed * c.Forward;
-        sideways -= Drag * speed * c.Sideways;
+        forward -= CarData.Drag * speed * c.Forward;
+        sideways -= CarData.Drag * speed * c.Sideways;
 
         // Weight transfer follows what the tyres do, with a short delay.
         double settle = 1 - Math.Exp(-dt * 12);
@@ -224,7 +220,7 @@ public sealed class Car(TrackSurface surface)
     /// How much the stick's middle is softened. Fast corners need tiny steering angles, so without this a quarter of
     /// the stick would already use most of the grip.
     /// </summary>
-    private double StickCurve => Maths.Mix(1.9, 1.2, Slowness(_state.Speed));
+    private double StickCurve => Maths.Mix(1.5, 1, Slowness(_state.Speed));
 
     /// <summary>1 up to about 55 km/h, fading to 0 by about 215 km/h.</summary>
     private static double Slowness(double speed) => 1 - Maths.SmoothStep((speed - 15) / 45);
@@ -236,11 +232,11 @@ public sealed class Car(TrackSurface surface)
     private double SteerLimit(int side)
     {
         double v = Math.Max(_state.Speed, 1), slow = Slowness(v);
-        double turn = Wheelbase * Grip * (1 + (SlowFrontGrip * slow)) * (Maths.Gravity + (Downforce * v * v)) / (v * v);
+        double turn = Wheelbase * CarData.Cornering(v) / (v * v);
 
         // Allow more when steering into a slide to catch it, but never to make it worse.
         double sliding = Math.Atan2(_state.Sideways, Math.Max(Math.Abs(_state.Forward), 5)) * side;
-        return Math.Min(FullLock, turn + Maths.Mix(0.036, 0.07, slow) + Math.Max(0, sliding));
+        return Math.Min(FullLock, turn + Maths.Mix(0.03, 0.06, slow) + Math.Max(0, sliding));
     }
 
     private double SteerAngle(double stick) =>
@@ -284,7 +280,7 @@ public sealed class Car(TrackSurface surface)
         }
 
         double k = Math.Min(c.Revs / 1000, 11.999);
-        double power = Power * Maths.Mix(PowerCurve[(int)k], PowerCurve[(int)k + 1], k - (int)k);
+        double power = CarData.Power * Maths.Mix(PowerCurve[(int)k], PowerCurve[(int)k + 1], k - (int)k);
         return (c.Throttle * power / (c.Revs / MaxRevs * GearSpeed[c.Gear - 1]), false);
     }
 

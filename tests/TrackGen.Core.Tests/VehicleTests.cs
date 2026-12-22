@@ -123,6 +123,30 @@ public class VehicleTests(ITestOutputHelper output)
         Assert.InRange(slide, 0, 0.3);
     }
 
+    /// <summary>
+    /// Slowest speeds from the fastest lap of 2025 qualifying at Spa (1:40.562), from public telemetry by OpenF1.
+    /// The telemetry has only four samples a second and the lines differ, so this only checks for the right area.
+    /// </summary>
+    [Fact]
+    public void CornerSpeedsAreCloseToARealF1Car()
+    {
+        string file = ReferenceData.PathTo("spa.json");
+        Assert.SkipUnless(File.Exists(file), "Spa data is optional");
+        var track = SurveyedCircuit.Load(File.ReadAllText(file));
+        var real = new Dictionary<int, double> { [1] = 84, [5] = 174, [7] = 214, [8] = 127, [9] = 216, [10] = 294, [12] = 192, [14] = 170, [15] = 228, [18] = 83 };
+        double difference = 0;
+        foreach (var (number, kmh) in real)
+        {
+            var corner = track.Corners[number - 1];
+            output.WriteLine($"{number} {corner.Name}: real {kmh}, ours {corner.MinSpeed * 3.6:F0} km/h");
+            difference += (corner.MinSpeed * 3.6 / kmh) - 1;
+        }
+
+        output.WriteLine($"Average difference {difference / real.Count * 100:F0}%, lap {track.LapTime:F1} s");
+        Assert.InRange(difference / real.Count, -0.15, 0.05);
+        Assert.InRange(track.LapTime, 99, 106);
+    }
+
     [Theory]
     [InlineData(200)]
     [InlineData(260)]

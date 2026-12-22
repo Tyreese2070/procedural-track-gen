@@ -11,6 +11,13 @@ public static class SurveyedCircuit
 
     public static Circuit Load(string json)
     {
+        var track = LoadWithPlanningCar(json);
+        LapSimulator.RunRealCar(track);
+        return track;
+    }
+
+    internal static Circuit LoadWithPlanningCar(string json)
+    {
         var data = JsonSerializer.Deserialize<SurveyData>(json, Options)
             ?? throw new InvalidDataException("The survey file is empty.");
         double[][] source = data.Pts;
