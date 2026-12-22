@@ -19,7 +19,13 @@ public static partial class TrackMeshBuilder
         var curve = new TrackCurve(track);
         var ground = new GroundModel(track, curve);
         var beside = new CrossSection(track, curve, ground);
-        var planting = Task.Run(() => Scenery.Planting.Create(track, curve, ground, beside, cancel), cancel);
+        var scenery = Task.Run(
+            () =>
+            {
+                var built = Scenery.Trackside.Create(track, curve, ground, beside, cancel);
+                return (Built: built, Plants: Scenery.Planting.Create(track, curve, ground, beside, built, cancel));
+            },
+            cancel);
         var meshes = new List<MeshData>();
         int chunks = Math.Max(1, Maths.Round(track.Length / ChunkLength));
         var pieces = new MeshData[chunks][];
@@ -36,10 +42,25 @@ public static partial class TrackMeshBuilder
         });
         meshes.AddRange(pieces.SelectMany(p => p));
         meshes.Add(Paint(track, curve, beside));
-        AddPitBuildings(meshes, track, curve, beside);
+        AddPitWall(meshes, track, curve, beside);
         cancel.ThrowIfCancellationRequested();
         AddLand(meshes, track, ground, beside, cancel);
-        return new TrackModel(track, curve, ground, beside, meshes, planting.GetAwaiter().GetResult());
+        var (trackside, planting) = scenery.GetAwaiter().GetResult();
+        if (trackside.Garages is { } garages)
+        {
+            string walls = garages.Side > 0 ? "WALL_R" : "WALL_L";
+            meshes = [.. meshes.Select(m => m.Name.StartsWith(walls, StringComparison.Ordinal) ? Without(m, garages.From, garages.To) : m)];
+        }
+
+        meshes.AddRange(trackside.Meshes);
+        return new TrackModel(track, curve, ground, beside, meshes, planting, trackside);
+    }
+
+    /// <summary>Cuts a stretch of the lap out of a wall.</summary>
+    private static MeshData Without(MeshData wall, double from, double to)
+    {
+        bool Inside(int vertex) => wall.Edges[vertex * 2] >= from && wall.Edges[vertex * 2] <= to;
+        return wall with { Indices = [.. wall.Indices.Chunk(3).Where(t => !t.All(Inside)).SelectMany(t => t)] };
     }
 
     private static MeshData Road(Circuit track, TrackCurve curve, double from, double to, string name)

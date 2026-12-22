@@ -27,6 +27,8 @@ The skies had their sun dimmed by `tools/blender/prepare_skies.py`, because the 
 | plants/bush_a, bush_b | searsia_lucida |
 | plants/grass | grass_medium_01 |
 
+**Signs:** drawn by `tools/make_signs.py`. All the brands are made up.
+
 **Car:** our own Blender model, exported by `tools/blender/export_car.py`. The team and brand names on it are made up.
 
 These files are stored with Git LFS. Run `git lfs install` once, then `git lfs pull`, if they show up as tiny text files.

@@ -22,10 +22,11 @@ public partial class TrackView : Node3D
     private readonly ShaderMaterial _kerb = Load("kerb", "concrete");
     private readonly ShaderMaterial _runoff = Load("runoff", "gravel", "asphalt", "grass");
     private readonly ShaderMaterial _barrier = Load("barrier", "concrete");
-    private readonly ShaderMaterial _garage = Load("garage");
+    private readonly ShaderMaterial _fence = Load("fence");
     private readonly StandardMaterial3D _paint = new() { AlbedoColor = new Color(0.9f, 0.9f, 0.9f), Roughness = 0.8f };
     private readonly PlantView _plants = new();
     private readonly GrassView _grass = new();
+    private readonly PropView _props = new();
     private Node3D? _lines;
     private Node3D? _numbers;
     private bool _showLine = true;
@@ -80,12 +81,14 @@ public partial class TrackView : Node3D
         {
             AddChild(_plants);
             AddChild(_grass);
+            AddChild(_props);
         }
 
         _plants.Show(plants);
         _grass.SetModel(model);
+        _props.Show(model.Trackside.Props);
         ShowForestFloor(model.Planting.Forest);
-        foreach (var child in GetChildren().Where(c => c is not (PlantView or GrassView)))
+        foreach (var child in GetChildren().Where(c => c is not (PlantView or GrassView or PropView)))
         {
             RemoveChild(child);
             child.QueueFree();
@@ -108,12 +111,12 @@ public partial class TrackView : Node3D
                     MeshKind.RacingLine => _line,
                     MeshKind.Paint => _paint,
                     MeshKind.Kerb => _kerb,
-                    MeshKind.Runoff => _runoff,
+                    MeshKind.Runoff or MeshKind.Service => _runoff,
                     MeshKind.Barrier => _barrier,
-                    MeshKind.Garage => _garage,
+                    MeshKind.Fence => _fence,
                     _ => _land,
                 },
-                CastShadow = mesh.Kind is MeshKind.Land or MeshKind.Barrier or MeshKind.Garage
+                CastShadow = mesh.Kind is MeshKind.Land or MeshKind.Barrier
                     ? GeometryInstance3D.ShadowCastingSetting.On
                     : GeometryInstance3D.ShadowCastingSetting.Off,
             };
@@ -155,7 +158,7 @@ public partial class TrackView : Node3D
         };
     }
 
-    private static ArrayMesh ToMesh(MeshData data)
+    internal static ArrayMesh ToMesh(MeshData data)
     {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -166,6 +169,11 @@ public partial class TrackView : Node3D
         {
             arrays[(int)Mesh.ArrayType.TexUV] = Pairs(data.Edges);
             arrays[(int)Mesh.ArrayType.TexUV2] = Pairs(data.Data);
+        }
+
+        if (data.Colours.Length > 0)
+        {
+            arrays[(int)Mesh.ArrayType.Color] = data.Colours.Chunk(4).Select(c => new Color(c[0], c[1], c[2], c[3])).ToArray();
         }
 
         Mesh.ArrayFormat format = 0;

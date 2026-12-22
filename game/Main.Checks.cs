@@ -6,7 +6,7 @@ namespace TrackGen.Game;
 
 /// <summary>
 /// Automated checks from the command line, after "--":
-/// --seed=1 --spa --quality=high --view=corner:3 (or ride, or at:250:9) --colour=speed --screenshot=C:/file.png --benchmark --controls
+/// --seed=1 --spa --quality=high --view=corner:3 (or ride, at:250:9, prop:Truck:0:-20:5) --colour=speed --screenshot=C:/file.png --benchmark --controls
 /// --time=evening picks the light, --clean hides everything but the scene
 /// --edit=4 selects a corner, --edit=draw opens the drawing page, --editing checks all the editing tools
 /// </summary>
@@ -53,6 +53,16 @@ public partial class Main
             var eye = _view.Model.OnRacingLine(from, above);
             _camera.ProcessMode = ProcessModeEnum.Disabled;
             _camera.LookAtFromPosition(eye, _view.Model.OnRacingLine(from + 45, 0));
+        }
+
+        else if (view.StartsWith("prop:", StringComparison.Ordinal))
+        {
+            // --view=prop:Grandstand:2:-25:6 looks at the third grandstand from 25 metres in front of it and 6 metres up.
+            string[] parts = view.Split(':');
+            var prop = _view.Model.Trackside.Props.Where(p => $"{p.Kind}" == parts[1]).ElementAt(int.Parse(parts[2]));
+            var (x, y) = prop.At(6 / prop.ScaleX, double.Parse(parts[3]) / prop.ScaleY);
+            _camera.ProcessMode = ProcessModeEnum.Disabled;
+            _camera.LookAtFromPosition(TrackView.ToGodot(x, y, prop.Z + double.Parse(parts[4])), TrackView.ToGodot(prop.X, prop.Y, prop.Z + 2));
         }
 
         if (args.TryGetValue("edit", out string? corner))

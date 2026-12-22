@@ -69,7 +69,8 @@ public sealed class CrossSection
             return SurfaceKind.Road;
         }
 
-        if (_track.Pit is { } pit && pit.Side == side && pit.At(distance) is { } lane && Math.Abs(offset - lane) < PitLane.HalfWidth)
+        if (_track.Pit is { } pit && pit.Side == side && pit.At(distance) is { } lane
+            && offset > lane - PitLane.HalfWidth && (offset < lane + PitLane.HalfWidth || pit.HasGarage(distance)))
         {
             return SurfaceKind.PitLane;
         }

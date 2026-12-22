@@ -163,8 +163,8 @@ The aim: from the cockpit, a generated track looks like a good Assetto Corsa mod
 - 11.2 (done) Surfaces: real textures, a rubbered racing line, skid marks, patches and seams, worn edges.
 - **Checkpoint A:** compare with Assetto Corsa from the cockpit.
 - 11.3 (done) Grass near the road, then bushes and forests placed by rules.
-- 11.4 Trackside: catch fencing, tyre walls, braking boards, marshal posts, light gantry, advert boards with made-up brands, service roads.
-- 11.5 Buildings: pit building and paddock, grandstands at the best corners.
+- 11.4 (done) Trackside: catch fencing, tyre walls, braking boards, marshal posts, light gantry, advert boards with made-up brands, service roads.
+- 11.5 (done) Buildings: pit building and paddock, grandstands at the best corners.
 - 11.6 Terrain types: forest first, then desert and beach, city last. They never change the track.
 - 11.7 Car polish, last: driver, live wheel screen, mirrors.
 - **Checkpoint B:** fly and drive several tracks, then fix what looks wrong.

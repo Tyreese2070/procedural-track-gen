@@ -194,7 +194,7 @@ public sealed class CarSound
     {
         double fast = Math.Min(1, _speed / 90), moving = Math.Min(1, _speed / 10);
         double wind = _wind.Next(noise) * 0.16 * fast * fast;
-        
+
         // Rubber sings at a wavering pitch, with a little roughness.
         _waver += (noise - _waver) * 0.0009;
         double pitch = 620 + (180 * _sliding) + (_waver * 2200);

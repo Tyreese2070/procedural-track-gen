@@ -1,5 +1,5 @@
 shader_type spatial;
-// UV: metres in from each edge. UV2.x: 0 gravel, 1 tarmac, 2 pit lane.
+// UV: metres in from each edge. UV2.x: 0 gravel, 1 tarmac, 2 pit lane, 3 service road.
 #include "surface.gdshaderinc"
 uniform sampler2D gravel_colour : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D gravel_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -29,7 +29,7 @@ void fragment() {
 		colour = mix(colour, vec3(0.03), UV2.x > 1.5 ? 0.0 : 0.3 * slide);
 		bump = texture(asphalt_normal, at).rgb;
 		strength = 0.8;
-		if (UV2.x > 1.5) {
+		if (UV2.x > 1.5 && UV2.x < 2.5) {
 			float blur = max(fwidth(edge), 0.01);
 			float line = smoothstep(0.1 - blur, 0.1 + blur, edge) * (1.0 - smoothstep(0.25 - blur, 0.25 + blur, edge));
 			colour = mix(colour, vec3(0.6), line * 0.9);

@@ -42,9 +42,9 @@ public sealed class Planting
 
     public IReadOnlyList<Plant> Plants { get; }
 
-    public static Planting Create(Circuit track, TrackCurve curve, GroundModel ground, CrossSection beside, CancellationToken cancel = default)
+    public static Planting Create(Circuit track, TrackCurve curve, GroundModel ground, CrossSection beside, Trackside built, CancellationToken cancel = default)
     {
-        var forest = new ForestMap(track, curve, beside, MapMargin, cancel);
+        var forest = new ForestMap(track, curve, beside, built, MapMargin, cancel);
         double x0 = track.X.Min() - NearMargin, x1 = track.X.Max() + NearMargin, y0 = track.Y.Min() - NearMargin, y1 = track.Y.Max() + NearMargin;
         var near = Rows(y0, y1, Spacing, cancel, (row, y, plants) =>
         {

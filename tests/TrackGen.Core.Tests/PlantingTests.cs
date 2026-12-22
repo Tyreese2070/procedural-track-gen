@@ -86,7 +86,7 @@ public class PlantingTests(ITestOutputHelper output)
         var ground = new GroundModel(track, curve);
         var beside = new CrossSection(track, curve, ground);
         var clock = Stopwatch.StartNew();
-        var plants = Planting.Create(track, curve, ground, beside, Cancel).Plants;
+        var plants = Planting.Create(track, curve, ground, beside, Trackside.Create(track, curve, ground, beside, Cancel), Cancel).Plants;
         return (track, plants, clock.ElapsedMilliseconds);
     }
 }

@@ -23,13 +23,14 @@ public sealed class ForestMap
     private readonly double _clearLeft;
     private readonly double _clearTop;
 
-    internal ForestMap(Circuit track, TrackCurve curve, CrossSection beside, double margin, CancellationToken cancel)
+    internal ForestMap(Circuit track, TrackCurve curve, CrossSection beside, Trackside built, double margin, CancellationToken cancel)
     {
         (_clearLeft, _clearTop) = (track.X.Min() - 200, track.Y.Min() - 200);
         _clearX = (int)((track.X.Max() + 200 - _clearLeft) / ClearCell) + 1;
         _clearY = (int)((track.Y.Max() + 200 - _clearTop) / ClearCell) + 1;
         _clear = new byte[_clearX * _clearY];
         KeepClear(track, curve, beside);
+        KeepClear(built);
 
         (Left, Top) = (track.X.Min() - margin, track.Y.Min() - margin);
         CellsX = (int)((track.X.Max() + margin - Left) / Cell) + 1;
@@ -107,6 +108,25 @@ public sealed class ForestMap
     {
         int i = (int)Math.Floor((x - _clearLeft) / ClearCell), j = (int)Math.Floor((y - _clearTop) / ClearCell);
         return i < 0 || j < 0 || i >= _clearX || j >= _clearY || _clear[(j * _clearX) + i] < (bush ? 2 : 1);
+    }
+
+    private void KeepClear(Trackside built)
+    {
+        foreach (var (x, y, radius) in built.Clear)
+        {
+            int reach = (int)Math.Ceiling(radius / ClearCell);
+            int i = (int)((x - _clearLeft) / ClearCell), j = (int)((y - _clearTop) / ClearCell);
+            for (int b = Math.Max(0, j - reach); b <= Math.Min(_clearY - 1, j + reach); b++)
+            {
+                for (int a = Math.Max(0, i - reach); a <= Math.Min(_clearX - 1, i + reach); a++)
+                {
+                    if (Maths.Hypot(a - i, b - j) * ClearCell <= radius + ClearCell)
+                    {
+                        _clear[(b * _clearX) + a] = 2;
+                    }
+                }
+            }
+        }
     }
 
     private void KeepClear(Circuit track, TrackCurve curve, CrossSection beside)
