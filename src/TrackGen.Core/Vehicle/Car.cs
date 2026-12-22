@@ -28,6 +28,16 @@ public struct CarState
     public readonly double Speed => Maths.Hypot(Forward, Sideways);
 }
 
+/// <summary>What the driver would feel through the seat and pedals. Each runs from 0 to 1, except the two slips.</summary>
+/// <param name="BrakeSlip">How far the brakes ask for more than the tyres can give.</param>
+/// <param name="WheelSpin">The same for the throttle.</param>
+/// <param name="CorneringUse">Share of the front tyres' cornering grip in use.</param>
+/// <param name="FrontSlip">Slip of the front tyres, where 1 is the angle with the most grip and more is sliding.</param>
+/// <param name="RearSlip">The same at the back.</param>
+/// <param name="OffRoad">Share of wheels off the road.</param>
+/// <param name="Bump">Sharpness of a jolt from the ground.</param>
+public readonly record struct CarFeel(double BrakeSlip, double WheelSpin, double CorneringUse, double FrontSlip, double RearSlip, double OffRoad, double Bump);
+
 /// <summary>
 /// A first, simple F1-like car. Four tyres share the car's weight and downforce, and cornering always gets grip
 /// before braking or accelerating does. That makes it forgiving, like having strong ABS and traction control.
@@ -77,6 +87,8 @@ public sealed class Car(TrackSurface surface)
 
     public CarState State => _state;
 
+    public CarFeel Feel { get; private set; }
+
     /// <summary>What is under each wheel: front left, front right, rear left, rear right.</summary>
     public SurfacePoint[] Wheels { get; } = new SurfacePoint[4];
 
@@ -105,6 +117,7 @@ public sealed class Car(TrackSurface surface)
         };
         Array.Fill(_near, -1);
         _shifting = 0;
+        Feel = default;
         ReadSurface();
     }
 
@@ -143,6 +156,7 @@ public sealed class Car(TrackSurface surface)
         var (drive, reversing) = Engine(ref c, dt);
         double braking = reversing ? 0 : c.Brake * CarData.BrakePower;
         double forward = 0, sideways = 0, turning = 0;
+        double brakeOver = 0, driveOver = 0, frontUse = 0, frontSlip = 0, rearSlip = 0;
         for (int i = 0; i < 4; i++)
         {
             bool front = i < 2, right = i % 2 == 1;
@@ -167,6 +181,11 @@ public sealed class Car(TrackSurface surface)
             push2 -= Math.Sign(roll) * Math.Min(stop, Math.Abs(roll) / dt * share);
             double spare = Math.Sqrt(Math.Max(0, (grip * grip) - (side * side)));
             spare = Math.Min(spare, grip * (push2 > 0 ? DriveGrip : BrakeGrip));
+            double over = Math.Abs(push2) > spare ? 1 - (spare / Math.Abs(push2)) : 0;
+            (brakeOver, driveOver) = push2 < 0 ? (brakeOver + (over * share), driveOver) : (brakeOver, driveOver + (over / 2));
+            double slipShare = Math.Abs(slip) * (front ? 1 : 1.1) / PeakSlip / 2;
+            (frontSlip, rearSlip) = front ? (frontSlip + slipShare, rearSlip) : (frontSlip, rearSlip + slipShare);
+            frontUse += front ? Math.Abs(side) / Math.Max(grip, 0.1) / 2 : 0;
             push2 = Math.Clamp(push2, -spare, spare);
 
             double fx = (push2 * cos) - (side * sin), fy = (push2 * sin) + (side * cos);
@@ -176,15 +195,25 @@ public sealed class Car(TrackSurface surface)
         }
 
         double speed = Math.Sqrt(v2);
+        double settleFeel = 1 - Math.Exp(-dt * 120);
+        double Follow(double now, double wanted) => now + ((wanted - now) * settleFeel);
+        Feel = new CarFeel(
+            Follow(Feel.BrakeSlip, c.Brake > 0.05 && !reversing ? brakeOver : 0),
+            Follow(Feel.WheelSpin, driveOver),
+            Follow(Feel.CorneringUse, speed > 4 ? frontUse : 0),
+            Follow(Feel.FrontSlip, speed > 4 ? frontSlip : 0),
+            Follow(Feel.RearSlip, speed > 4 ? rearSlip : 0),
+            Wheels.Count(w => !w.OnRoad) / 4.0,
+            Math.Clamp((Math.Abs(support - push - Maths.Gravity) - 12) / 40, 0, 1));
 
         // At speed, resist the nose swinging faster than the car's path is bending. This stops twitches and wobbles
         // without changing how hard the car can corner.
         turning -= SwingDamping * (1 - slow) * (c.YawRate - (c.SideAcceleration / Math.Max(speed, 15)));
 
         // Stability help: once the rear tyres slide, turn the car back towards where it is being steered.
-        double rearSlip = Math.Abs(Math.Atan2(c.Sideways - (TailToMiddle * c.YawRate), Math.Max(Math.Abs(c.Forward), 5)));
+        double rearAngle = Math.Abs(Math.Atan2(c.Sideways - (TailToMiddle * c.YawRate), Math.Max(Math.Abs(c.Forward), 5)));
         double steered = Math.Clamp(c.Forward * Math.Tan(c.Steer) / Wheelbase, -1, 1) * Math.Min(1, CarData.Cornering(speed) / Math.Max(speed, 1));
-        turning += StabilityHelp * Maths.SmoothStep((rearSlip - (0.6 * PeakSlip)) / PeakSlip) * (steered - c.YawRate);
+        turning += StabilityHelp * Maths.SmoothStep((rearAngle - (0.6 * PeakSlip)) / PeakSlip) * (steered - c.YawRate);
 
         forward -= CarData.Drag * speed * c.Forward;
         sideways -= CarData.Drag * speed * c.Sideways;

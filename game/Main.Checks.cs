@@ -214,8 +214,35 @@ public partial class Main
         await Tap(Key.C);
         await Tap(Key.C);
         await Tap(Key.C);
+        if (Pad.Connected)
+        {
+            await CheckController(Report);
+        }
+
         await Tap(Key.Escape);
         Report("Esc stops driving", !_drive.Active && _panel.Visible && _camera.Current);
+    }
+
+    /// <summary>Plays controller input through the game. The car must be on the track, with driving switched on.</summary>
+    private async Task CheckController(Action<string, bool> report)
+    {
+        int device = Input.GetConnectedJoypads()[0];
+        async Task Hold(JoyAxis axis, float amount, double time)
+        {
+            Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = axis, AxisValue = amount });
+            await ToSignal(GetTree().CreateTimer(time), Godot.Timer.SignalName.Timeout);
+        }
+
+        await Hold(JoyAxis.TriggerRight, 1, 2.5);
+        report($"R2 accelerates ({_drive.State.Speed * 3.6:F0} km/h)", _drive.State.Speed > 25);
+        double heading = _drive.State.Heading;
+        await Hold(JoyAxis.LeftX, -1, 0.5);
+        report("Left stick steers left", _drive.State.Heading < heading - 0.02);
+        await Hold(JoyAxis.LeftX, 0, 0.4);
+        await Hold(JoyAxis.TriggerRight, 0, 0);
+        await Hold(JoyAxis.TriggerLeft, 1, 0.6);
+        report($"The controller vibrates under hard braking (fine haptics: {_drive.FineHaptics})", _drive.FineHaptics || Input.IsJoyVibrating(device));
+        await Hold(JoyAxis.TriggerLeft, 0, 0.1);
     }
 
     private async Task Frames(int count)

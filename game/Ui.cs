@@ -39,12 +39,22 @@ internal static class Ui
         return button;
     }
 
-    public static CheckBox Check(string text, Action<bool> changed)
+    public static CheckBox Check(string text, bool on, Action<bool> changed)
     {
-        var box = new CheckBox { Text = text, ButtonPressed = true, FocusMode = Control.FocusModeEnum.None };
+        var box = new CheckBox { Text = text, ButtonPressed = on, FocusMode = Control.FocusModeEnum.None };
         box.AddThemeFontSizeOverride("font_size", FontSize);
-        box.Toggled += on => changed(on);
+        box.Toggled += now => changed(now);
         return box;
+    }
+
+    /// <summary>Two controls side by side, each taking half the width.</summary>
+    public static HBoxContainer Pair(Control left, Control right)
+    {
+        var row = new HBoxContainer();
+        left.SizeFlagsHorizontal = right.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        row.AddChild(left);
+        row.AddChild(right);
+        return row;
     }
 
     /// <summary>A labelled drop-down with one entry per enum value.</summary>

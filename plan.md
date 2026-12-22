@@ -7,15 +7,16 @@ One desktop program: generate a circuit, drive it, edit it.
 - [x] Stage 2: Port the generator
 - [x] Stage 3: Plain 3D track (checkpoint)
 - [x] Stage 4: First drive
-- [ ] Stage 5: Driving feel (checkpoint)
+- [x] Stage 5: Controller feedback (checkpoint)
 - [ ] Stage 6: Judge the layouts
 - [ ] Stage 7: Track detail (checkpoint)
 - [ ] Stage 8: Editing (checkpoint)
 - [ ] Stage 9: Assetto Corsa export
+- [ ] Stage 10 (optional): Deeper driving feel
 
 ## Decisions
 - A track design tool, not a game. Desktop program, Godot with C#.
-- Realistic physics with adjustable assists, aiming for how F1 25 feels on a controller.
+- Realistic physics (adjustable assists are optional, in stage 10), aiming for how F1 25 feels on a controller.
 - PS5 DualSense, wired or Bluetooth. Keyboard as backup.
 - One F1-style car to start.
 - First 3D version is plain: just the track on its land.
@@ -125,16 +126,11 @@ One desktop program: generate a circuit, drive it, edit it.
 - 4.6 Basic save and open for generated tracks, moved forward from stage 8.
 - **Done when:** you can finish timed laps on a generated track and on Spa.
 
-### Stage 5: Driving feel (checkpoint)
-- 5.1 Tyres: grip curves for sliding and braking, combined grip, and load effects (simplified Pacejka model).
-- 5.2 Weight transfer, springs, dampers, anti-roll bars and ride height.
-- 5.3 Downforce and drag that grow with speed, and a basic DRS-style option.
-- 5.4 Eight gears, automatic or manual, differential, and engine braking.
-- 5.5 Assists with off, medium and high: steering help, traction control, ABS, stability.
-- 5.6 Live tuning panel and telemetry graphs, so changes can be felt straight away.
-- 5.7 Rumble for kerbs, lock-ups and wheelspin.
-- 5.8 Several rounds of your feedback.
-- **Done when:** you say it feels right, and measured acceleration, braking and cornering fall in agreed F1-like ranges.
+### Stage 5: Controller feedback (checkpoint)
+- 5.1 Fine haptics through the DualSense's own motors (USB): grip building up, front sliding, a warning before a spin, braking, grass and bumps. Plain rumble otherwise.
+- 5.2 DualSense adaptive triggers: resistance, with pulses for too much brake or throttle.
+- 5.3 Switches for both. Kerb rumble follows with the kerbs in stage 7.
+- **Done when:** you say the feedback helps and is not tiring.
 
 ### Stage 6: Judge the layouts
 - 6.1 You drive about 20 tracks and rate them inside the program, with a note.
@@ -169,6 +165,15 @@ One desktop program: generate a circuit, drive it, edit it.
 - **Done when:** an exported track loads in the original game in practice and hotlap modes.
 - **Could start earlier:** 9.1 can move to after stage 7 if you want early certainty.
 
+### Stage 10 (optional): Deeper driving feel
+Moved out of stage 5, because the car already feels good. Pick any of these, in any order.
+- 10.1 Tyres with wheels that really lock and spin (simplified Pacejka model).
+- 10.2 Springs, dampers, anti-roll bars and ride height.
+- 10.3 A DRS-style option.
+- 10.4 Manual gears, differential and engine braking.
+- 10.5 Assists with off, medium and high: steering help, traction control, ABS, stability.
+- 10.6 Live tuning panel and telemetry graphs.
+
 ## 5. Testing
 
 ### Automatic, on every push
@@ -195,7 +200,7 @@ One desktop program: generate a circuit, drive it, edit it.
 ## 7. Risks
 - **Driving feel (highest).** Mostly judgement, so it comes early, with live tuning and repeated feedback.
 - **Godot 4.8 is days old.** Fall back to 4.7.2. Core is unaffected either way.
-- **DualSense extras.** Basic controls should be fine. I could not confirm adaptive trigger support in Godot, so it is not promised. Bluetooth rumble needs testing.
+- **DualSense extras.** Godot cannot drive the adaptive triggers, so the program sends them to the controller itself, on Windows only. USB is tested; Bluetooth is not yet.
 - **Editing while keeping the loop closed.** Dragging one corner must move others. Locked sections, limits and clear warnings keep this predictable.
 - **Assetto Corsa route.** The FBX steps are unproven, which is why 9.1 is a trial.
 - **Growing scope.** New ideas go to `IDEAS.md` and are considered between stages.

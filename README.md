@@ -64,6 +64,21 @@ Saved tracks are `.track` files. The program suggests a `Track Generator` folder
 - Heights: Service public de Wallonie, Relief de la Wallonie MNT 2021-2022
 - Start line position: [f1-circuits](https://github.com/bacinger/f1-circuits) (MIT)
 
+## Controller feedback
+
+| You feel | It means |
+|---|---|
+| A hum that grows, more in one hand | Grip in use. The stronger side is the outside of the corner |
+| The hum breaks up into a rough scrub | The front is sliding wide |
+| Heavy, slow beats in both hands | The back is about to step out |
+| A low push while braking | How hard you are slowing |
+| Brake trigger judders | Locking up: ease off a little |
+| Throttle trigger buzzes | Wheelspin |
+| Rough rumble | Grass |
+| Short knock | Gear change up, or a bump |
+
+Vibration and trigger effects can be switched off in the side panel. The full effects need a DualSense on Windows with a USB cable. Without the cable, or with another controller, you get simpler rumble.
+
 ## Car data
 
 The car's grip was fitted to public telemetry of the fastest lap of 2025 Formula 1 qualifying at Spa, provided by [OpenF1](https://openf1.org). Only a few corner speeds are kept, in the tests. This project is not connected with Formula 1.

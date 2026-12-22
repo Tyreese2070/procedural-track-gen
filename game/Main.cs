@@ -199,7 +199,20 @@ public partial class Main : Node3D
 
     private void BuildScreen(Quality quality)
     {
-        _panel.Build(quality, hasSpa: Godot.FileAccess.FileExists(SpaFile));
+        bool rumble = _settings.GetValue("controller", "rumble", true).AsBool();
+        bool triggers = _settings.GetValue("controller", "triggers", true).AsBool();
+        (_drive.Rumble, _drive.TriggerEffects) = (rumble ? 1 : 0, triggers);
+        _panel.Build(quality, hasSpa: Godot.FileAccess.FileExists(SpaFile), rumble, triggers);
+        _panel.RumbleToggled += on =>
+        {
+            _drive.Rumble = on ? 1 : 0;
+            Remember("controller", "rumble", on);
+        };
+        _panel.TriggersToggled += on =>
+        {
+            _drive.TriggerEffects = on;
+            Remember("controller", "triggers", on);
+        };
         _panel.Position = new Vector2(16, 16);
         _panel.Changed += () => Start(spa: false);
         _panel.NewTrack += NewTrack;
@@ -213,8 +226,7 @@ public partial class Main : Node3D
         _panel.QualityChanged += q =>
         {
             SetQuality(q);
-            _settings.SetValue("graphics", "quality", (int)q);
-            _settings.Save(SettingsFile);
+            Remember("graphics", "quality", (int)q);
         };
         _screen.AddChild(_panel);
         _screen.AddChild(_hud);
@@ -231,6 +243,12 @@ public partial class Main : Node3D
         _status.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.7f));
         _screen.AddChild(_status);
         _status.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide, Control.LayoutPresetMode.Minsize, 14);
+    }
+
+    private void Remember(string section, string name, Variant value)
+    {
+        _settings.SetValue(section, name, value);
+        _settings.Save(SettingsFile);
     }
 
     private void NewTrack()

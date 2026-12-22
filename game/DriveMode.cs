@@ -1,4 +1,5 @@
 using Godot;
+using TrackGen.Core.Haptics;
 using TrackGen.Core.Meshing;
 using TrackGen.Core.Vehicle;
 
@@ -11,6 +12,10 @@ public partial class DriveMode : Node3D
 
     private readonly Camera3D _camera = new() { Near = 0.08f, Far = 9000 };
     private readonly CarModel _body;
+    private readonly DualSense _triggers = new();
+    private readonly HapticSynth _synth = new();
+    private readonly HapticSpeaker _motors;
+    private CarHaptics _haptics = new();
     private TrackModel? _model;
     private Car? _car;
     private AutoDriver? _auto;
@@ -26,6 +31,8 @@ public partial class DriveMode : Node3D
     public DriveMode(CarModel body)
     {
         _body = body;
+        _motors = new HapticSpeaker(_synth.Render);
+        _motors.Start();
         AddChild(_camera);
     }
 
@@ -44,6 +51,14 @@ public partial class DriveMode : Node3D
     /// <summary>Lets the computer drive. Used by automated checks.</summary>
     public bool Automatic { get; set; }
 
+    /// <summary>True when the controller's fine haptic motors are in use, instead of plain rumble.</summary>
+    public bool FineHaptics => _motors.Playing;
+
+    /// <summary>Vibration strength from 0 (off) to 1.</summary>
+    public float Rumble { get; set; } = 1;
+
+    public bool TriggerEffects { get; set; } = true;
+
     public CarState State => _car?.State ?? default;
 
     public LapTimer? Timer { get; private set; }
@@ -60,6 +75,7 @@ public partial class DriveMode : Node3D
         Timer = new LapTimer(model.Track.Length, model.Track.StartLine);
         Active = true;
         _usedPad = false;
+        _haptics = new CarHaptics();
         Put(model.Track.StartLine - GridGap);
         _camera.MakeCurrent();
     }
@@ -67,6 +83,7 @@ public partial class DriveMode : Node3D
     public void End()
     {
         Active = false;
+        QuietController();
         _body.ShowDriver(true);
         _body.Steer(0);
     }
@@ -107,11 +124,49 @@ public partial class DriveMode : Node3D
             }
         }
 
+        if (Paused || Automatic || !_usedPad)
+        {
+            QuietController();
+        }
+        else
+        {
+            var output = _haptics.Update(_car, Math.Min(delta, 0.1));
+            _synth.Set(output, Rumble);
+
+            // Plain rumble would take the motors over, so only use it when the fine haptics are not there.
+            float rumble = FineHaptics ? 0 : Rumble;
+            Pad.Vibrate((float)output.FineRumble * rumble, (float)output.DeepRumble * rumble);
+            _triggers.SetTriggers(TriggerEffects ? output.Brake : default, TriggerEffects ? output.Throttle : default);
+        }
+
         var pose = Pose(_before, _car.State, _spare / Car.StepTime);
         _body.GlobalTransform = pose;
         _body.Steer((float)_car.State.Steer);
         _body.ShowDriver(_view != View.Cockpit);
         MoveCamera(pose, (float)delta);
+    }
+
+    public override void _ExitTree()
+    {
+        Pad.Vibrate(0, 0);
+        _motors.Dispose();
+        _triggers.Dispose();
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationApplicationFocusOut)
+        {
+            QuietController();
+            _usedPad = false; // starts again with the next touch of the controls
+        }
+    }
+
+    private void QuietController()
+    {
+        Pad.Vibrate(0, 0);
+        _synth.Set(default, 0);
+        _triggers.SetTriggers(default, default);
     }
 
     /// <summary>Blends the last two steps, so movement stays smooth at any frame rate.</summary>
