@@ -23,7 +23,7 @@ public static class TrackGenerator
         var track = GenerateWithPlanningCar(seed, weights, cancel);
         if (track is not null)
         {
-            LapSimulator.RunRealCar(track);
+            TrackDetailer.AddDetails(track, shapeRoad: true);
         }
 
         return track;

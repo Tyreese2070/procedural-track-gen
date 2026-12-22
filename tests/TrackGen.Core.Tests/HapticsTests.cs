@@ -107,7 +107,7 @@ public class HapticsTests(ITestOutputHelper output)
     {
         var synth = new HapticSynth();
         Assert.Equal(0, Strength(synth));
-        synth.Set(new HapticOutput(1, 1, 1, 1, 1, 1, 1, 1, 1, 90, default, default), 1);
+        synth.Set(new HapticOutput(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 90, default, default), 1);
         var pairs = new float[HapticSynth.Rate * 2];
         synth.Render(pairs);
         Assert.All(pairs, v => Assert.InRange(v, -1f, 1f));

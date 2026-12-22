@@ -51,6 +51,8 @@ public sealed class Circuit
         (LineOffset, LineX, LineY) = (new double[count], new double[count], new double[count]);
         (LineCurvature, LineStep) = (new double[count], new double[count]);
         (Speed, Acceleration) = (new double[count], new double[count]);
+        Bank = new double[count];
+        (Right, Left) = (new TrackSide(count), new TrackSide(count));
         (WidthRight, WidthLeft) = (new double[count], new double[count]);
         Array.Fill(WidthRight, DefaultWidth / 2);
         Array.Fill(WidthLeft, DefaultWidth / 2);
@@ -92,6 +94,17 @@ public sealed class Circuit
     public double[] WidthRight { get; }
 
     public double[] WidthLeft { get; }
+
+    /// <summary>Sideways slope of the road. Positive leans down to the driver's right.</summary>
+    public double[] Bank { get; }
+
+    /// <summary>What lies beyond the right edge of the road.</summary>
+    public TrackSide Right { get; }
+
+    public TrackSide Left { get; }
+
+    /// <summary>The pit lane, or null if there is none.</summary>
+    public PitLane? Pit { get; internal set; }
 
     /// <summary>Uphill slope: 0.1 climbs 1 metre in 10.</summary>
     public double[] Grade { get; }

@@ -67,6 +67,9 @@ public partial class DriveMode : Node3D
 
     public LapTimer? Timer { get; private set; }
 
+    /// <summary>True while the pit lane speed limiter is on.</summary>
+    public bool Limiter => _car?.Limiter ?? false;
+
     public bool OffTrack { get; private set; }
 
     public Camera3D Camera => _camera;

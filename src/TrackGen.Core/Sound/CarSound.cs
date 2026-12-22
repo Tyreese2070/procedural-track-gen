@@ -14,14 +14,17 @@ public readonly record struct SoundInput(
     double Sliding,
     double Grass,
     double Exhaust = 1,
-    double Whine = 1)
+    double Whine = 1,
+    double Kerb = 0,
+    double Scrape = 0)
 {
     public static SoundInput From(Car car, double exhaust, double whine)
     {
         var (state, feel) = (car.State, car.Feel);
         double sliding = Math.Max(Math.Max(feel.FrontSlip, feel.RearSlip) - 0.75, Math.Max(feel.BrakeSlip, feel.WheelSpin) * 0.5);
         return new SoundInput(
-            state.Revs, state.Throttle, state.Brake, state.Gear, state.Speed, Math.Clamp(sliding, 0, 1), feel.OffRoad, exhaust, whine);
+            state.Revs, state.Throttle, state.Brake, state.Gear, state.Speed, Math.Clamp(sliding, 0, 1), feel.OffRoad, exhaust, whine,
+            Math.Max(feel.KerbLeft, feel.KerbRight), feel.Scrape);
     }
 }
 
@@ -44,7 +47,7 @@ public sealed class CarSound
     private const double WhineOrder = 9.2; // whine cycles for each turn of the engine
 
     private readonly Lock _gate = new();
-    private readonly double[] _tone = new double[5];
+    private readonly double[] _tone = new double[6];
     private readonly Resonance _pipeLow = new(290, 1.6);
     private readonly Resonance _pipeMiddle = new(820, 2.2);
     private readonly Resonance _pipeHigh = new(2100, 2.5);
@@ -63,6 +66,8 @@ public sealed class CarSound
     private double _speed;
     private double _sliding;
     private double _grass;
+    private double _kerb;
+    private double _scrape;
     private double _exhaust = 1;
     private double _whine = 1;
     private double _cycle;
@@ -117,6 +122,8 @@ public sealed class CarSound
             Follow(ref _speed, want.Speed, 0.05);
             Follow(ref _sliding, want.Sliding, 0.04);
             Follow(ref _grass, want.Grass, 0.04);
+            Follow(ref _kerb, want.Kerb, 0.01);
+            Follow(ref _scrape, want.Scrape, 0.02);
             Follow(ref _exhaust, want.Exhaust, 0.05);
             Follow(ref _whine, want.Whine, 0.05);
             (_cut, _volley) = (_cut - dt, _volley - dt);
@@ -188,7 +195,9 @@ public sealed class CarSound
         double wind = _wind.Next(noise) * 0.16 * fast * fast;
         double tyres = _squeal.Next(noise) * 0.9 * _sliding * moving;
         _rumble += (noise - _rumble) * 0.02;
-        return wind + tyres + (_rumble * 2.2 * _grass * moving);
+        double kerb = _kerb > 0.001 ? (Math.Max(0, Tone(5, Math.Clamp(_speed / 0.9, 8, 110))) * noise * 0.3 + (_rumble * 1.5)) * Math.Sqrt(_kerb) : 0;
+        double scrape = (noise - _rumble) * 0.22 * _scrape;
+        return wind + tyres + (_rumble * 2.2 * _grass * moving) + ((kerb + scrape) * moving);
     }
 
     private static void Follow(ref double now, double wanted, double seconds) => now += (wanted - now) / (Rate * seconds);

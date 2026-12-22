@@ -1,3 +1,4 @@
+using TrackGen.Core.Land;
 using TrackGen.Core.Track;
 
 namespace TrackGen.Core.Vehicle;
@@ -34,9 +35,13 @@ public struct CarState
 /// <param name="CorneringUse">Share of the front tyres' cornering grip in use.</param>
 /// <param name="FrontSlip">Slip of the front tyres, where 1 is the angle with the most grip and more is sliding.</param>
 /// <param name="RearSlip">The same at the back.</param>
-/// <param name="OffRoad">Share of wheels off the road.</param>
+/// <param name="OffRoad">Share of wheels on grass or gravel.</param>
+/// <param name="KerbLeft">How rough the kerb under the left wheels is.</param>
+/// <param name="KerbRight">The same on the right.</param>
+/// <param name="Scrape">How hard the car is rubbing along a barrier.</param>
 /// <param name="Bump">Sharpness of a jolt from the ground.</param>
-public readonly record struct CarFeel(double BrakeSlip, double WheelSpin, double CorneringUse, double FrontSlip, double RearSlip, double OffRoad, double Bump);
+public readonly record struct CarFeel(double BrakeSlip, double WheelSpin, double CorneringUse, double FrontSlip, double RearSlip, double OffRoad, double Bump,
+    double KerbLeft = 0, double KerbRight = 0, double Scrape = 0);
 
 /// <summary>
 /// A first, simple F1-like car. Four tyres share the car's weight and downforce, and cornering always gets grip
@@ -68,7 +73,6 @@ public sealed class Car(TrackSurface surface)
     // Tyres brake slightly less well than they corner, and put power down a little less well again.
     private const double BrakeGrip = 0.9;
     private const double DriveGrip = 0.78;
-    private const double GrassGrip = 0.5;
     private const double ShiftTime = 0.05;
     private const double StabilityHelp = 14;
     private const double SwingDamping = 8;
@@ -81,13 +85,21 @@ public sealed class Car(TrackSurface surface)
     // Share of full power at 0, 1000, 2000... revs.
     private static readonly double[] PowerCurve = [0.05, 0.1, 0.18, 0.27, 0.36, 0.47, 0.58, 0.7, 0.82, 0.92, 0.98, 1, 0.97];
 
+    // Space between the wheel centres and a barrier when the bodywork touches it.
+    private const double BodyMargin = 0.55;
+    private const double WallFriction = 0.3;
+
     private readonly int[] _near = [-1, -1, -1, -1];
     private double _shifting;
+    private SurfacePoint _middle;
     private CarState _state;
 
     public CarState State => _state;
 
     public CarFeel Feel { get; private set; }
+
+    /// <summary>True while the pit lane speed limiter is holding the car back.</summary>
+    public bool Limiter { get; private set; }
 
     /// <summary>What is under each wheel: front left, front right, rear left, rear right.</summary>
     public SurfacePoint[] Wheels { get; } = new SurfacePoint[4];
@@ -121,6 +133,13 @@ public sealed class Car(TrackSurface surface)
         ReadSurface();
     }
 
+    /// <summary>Turns the car and sets it moving, for tests.</summary>
+    internal void Launch(double speed, double turn)
+    {
+        _state.Heading += turn;
+        _state.Forward = speed;
+    }
+
     /// <summary>Moves the car on by one fixed step.</summary>
     public void Step(CarInput input)
     {
@@ -135,6 +154,13 @@ public sealed class Car(TrackSurface surface)
         c.Steer += Math.Clamp(wanted - c.Steer, -rate, rate);
 
         ReadSurface();
+        double hit = MeetBarriers(ref c);
+        Span<double> kerbs = stackalloc double[4];
+        for (int i = 0; i < 4; i++)
+        {
+            kerbs[i] = Wheels[i].Kind == SurfaceKind.Kerb ? surface.KerbHeight(Wheels[i].Distance, Wheels[i].Offset > 0) : 0;
+        }
+
         double height = Wheels.Average(w => w.Height);
         double slopeForward = (Wheels[0].Height + Wheels[1].Height - Wheels[2].Height - Wheels[3].Height) / (2 * Wheelbase);
         double slopeRight = (Wheels[1].Height + Wheels[3].Height - Wheels[0].Height - Wheels[2].Height) / (4 * HalfTrack);
@@ -155,6 +181,12 @@ public sealed class Car(TrackSurface surface)
         double friction = CarData.Friction(support), frontGrip = friction * (1 + (SlowFrontGrip * slow)), rearGrip = friction * RearGrip;
         var (drive, reversing) = Engine(ref c, dt);
         double braking = reversing ? 0 : c.Brake * CarData.BrakePower;
+        Limiter = Wheels.All(w => w.Kind == SurfaceKind.PitLane) && surface.Pit!.Limited(Wheels[0].Distance);
+        if (Limiter && c.Forward > PitLane.SpeedLimit)
+        {
+            (drive, braking) = (Math.Min(drive, 0), Math.Max(braking, 12));
+        }
+
         double forward = 0, sideways = 0, turning = 0;
         double brakeOver = 0, driveOver = 0, frontUse = 0, frontSlip = 0, rearSlip = 0;
         for (int i = 0; i < 4; i++)
@@ -162,7 +194,7 @@ public sealed class Car(TrackSurface surface)
             bool front = i < 2, right = i % 2 == 1;
             double along = front ? NoseToMiddle : -TailToMiddle, across = right ? HalfTrack : -HalfTrack;
             double share = (front ? frontShare : 1 - frontShare) * (right ? 0.5 + leanRight : 0.5 - leanRight);
-            double load = support * share, grip = load * (front ? frontGrip : rearGrip) * (Wheels[i].OnRoad ? 1 : GrassGrip);
+            double load = support * share, grip = load * (front ? frontGrip : rearGrip) * SurfaceData.Grip(Wheels[i].Kind, kerbs[i]);
 
             // Movement of the tyre in the direction it points.
             double angle = front ? c.Steer : 0, cos = Math.Cos(angle), sin = Math.Sin(angle);
@@ -177,7 +209,7 @@ public sealed class Car(TrackSurface surface)
             }
 
             double push2 = front ? 0 : drive / 2;
-            double stop = (braking * share) + (Wheels[i].OnRoad ? 0 : 3.5 * share);
+            double stop = (braking * share) + (SurfaceData.Drag(Wheels[i].Kind, Math.Sqrt(v2)) * share);
             push2 -= Math.Sign(roll) * Math.Min(stop, Math.Abs(roll) / dt * share);
             double spare = Math.Sqrt(Math.Max(0, (grip * grip) - (side * side)));
             spare = Math.Min(spare, grip * (push2 > 0 ? DriveGrip : BrakeGrip));
@@ -203,8 +235,11 @@ public sealed class Car(TrackSurface surface)
             Follow(Feel.CorneringUse, speed > 4 ? frontUse : 0),
             Follow(Feel.FrontSlip, speed > 4 ? frontSlip : 0),
             Follow(Feel.RearSlip, speed > 4 ? rearSlip : 0),
-            Wheels.Count(w => !w.OnRoad) / 4.0,
-            Math.Clamp((Math.Abs(support - push - Maths.Gravity) - 12) / 40, 0, 1));
+            Wheels.Count(w => w.Kind is SurfaceKind.Grass or SurfaceKind.Gravel) / 4.0,
+            Math.Max(Math.Clamp((Math.Abs(support - push - Maths.Gravity) - 12) / 40, 0, 1), hit),
+            Math.Clamp(Math.Max(kerbs[0], kerbs[2]) / 0.09, 0, 1),
+            Math.Clamp(Math.Max(kerbs[1], kerbs[3]) / 0.09, 0, 1),
+            Follow(Feel.Scrape, hit > 0 ? 1 : 0));
 
         // At speed, resist the nose swinging faster than the car's path is bending. This stops twitches and wobbles
         // without changing how hard the car can corner.
@@ -313,6 +348,76 @@ public sealed class Car(TrackSurface surface)
         return (c.Throttle * power / (c.Revs / MaxRevs * GearSpeed[c.Gear - 1]), false);
     }
 
+    /// <summary>
+    /// Keeps the car inside the barriers. It slides along them, losing some speed, and a hit off-centre turns it.
+    /// Returns how hard it hit, from 0 to 1.
+    /// </summary>
+    private double MeetBarriers(ref CarState c)
+    {
+        double hardest = 0, pushX = 0, pushY = 0, deepest = 0;
+        double ch = Math.Cos(c.Heading), sh = Math.Sin(c.Heading);
+        for (int i = 0; i < 4; i++)
+        {
+            var w = Wheels[i];
+            if (w.PastEdge < 1)
+            {
+                continue;
+            }
+
+            int side = w.Offset > 0 ? 1 : -1;
+            var (wall, slope) = surface.Wall(w.Distance, side);
+            double depth = Math.Abs(w.Offset) + BodyMargin - wall, outward = side;
+            if (surface.Pit is { } pit && pit.Side == side && pit.Limited(w.Distance))
+            {
+                // The pit wall can be met from either side.
+                double centre = Math.Abs(_middle.Offset), pitWall = pit.Offset - PitLane.WallGap, gap = Math.Abs(w.Offset) - pitWall;
+                bool inPit = centre > pitWall;
+                double into = inPit ? BodyMargin - gap : gap + BodyMargin;
+                if (into > 0)
+                {
+                    (depth, outward, slope) = (into, inPit ? -side : side, 0);
+                }
+            }
+
+            if (depth <= 0)
+            {
+                continue;
+            }
+
+            // Direction straight into the barrier.
+            var (ax, ay) = surface.Along(w.Distance);
+            double nx = (-ay * outward) - (ax * slope), ny = (ax * outward) - (ay * slope), size = Maths.Hypot(nx, ny);
+            (nx, ny) = (nx / size, ny / size);
+            if (depth > deepest)
+            {
+                (deepest, pushX, pushY) = (depth, nx, ny);
+            }
+
+            // Speed of this corner of the car into and along the barrier.
+            double along = i < 2 ? NoseToMiddle : -TailToMiddle, across = i % 2 == 1 ? HalfTrack : -HalfTrack;
+            double rx = (along * ch) - (across * sh), ry = (along * sh) + (across * ch);
+            double vx = (c.Forward * ch) - (c.Sideways * sh) - (c.YawRate * ry), vy = (c.Forward * sh) + (c.Sideways * ch) + (c.YawRate * rx);
+            double inward = (vx * nx) + (vy * ny);
+            if (inward <= 0)
+            {
+                continue;
+            }
+
+            double tx = -ny, ty = nx, sliding = (vx * tx) + (vy * ty), arm = (rx * ny) - (ry * nx), sideArm = (rx * ty) - (ry * tx);
+            double stop = -1.1 * inward / ((1 / Mass) + (arm * arm / Inertia));
+            double rub = Math.Min(WallFriction * -stop, Math.Abs(sliding) / ((1 / Mass) + (sideArm * sideArm / Inertia))) * -Math.Sign(sliding);
+            double jx = (nx * stop) + (tx * rub), jy = (ny * stop) + (ty * rub);
+            c.Forward += ((jx * ch) + (jy * sh)) / Mass;
+            c.Sideways += ((jy * ch) - (jx * sh)) / Mass;
+            c.YawRate += ((rx * jy) - (ry * jx)) / Inertia;
+            hardest = Math.Max(hardest, Math.Clamp(inward / 8, 0.05, 1));
+        }
+
+        c.X -= pushX * deepest;
+        c.Y -= pushY * deepest;
+        return hardest;
+    }
+
     private void ReadSurface()
     {
         double ch = Math.Cos(_state.Heading), sh = Math.Sin(_state.Heading);
@@ -321,6 +426,11 @@ public sealed class Car(TrackSurface surface)
             double along = i < 2 ? NoseToMiddle : -TailToMiddle, across = i % 2 == 1 ? HalfTrack : -HalfTrack;
             Wheels[i] = surface.At(
                 _state.X + (along * ch) - (across * sh), _state.Y + (along * sh) + (across * ch), ref _near[i]);
+        }
+
+        if (Wheels.Any(w => w.PastEdge > 1))
+        {
+            _middle = surface.At(_state.X, _state.Y, ref _near[0]);
         }
     }
 }

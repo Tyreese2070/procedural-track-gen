@@ -141,7 +141,7 @@ One desktop program: generate a circuit, drive it, edit it.
 - 7.5 **Checkpoint A:** you drive width, banking and kerbs.
 - 7.6 Runoff sized by speed: a mix of gravel at medium-speed corners and tarmac after long straights.
 - 7.7 Barriers that the car scrapes along. No damage.
-- 7.8 Pit lane with proper entry and exit, simple garages, grid slots, and an 80 km/h limiter.
+- 7.8 Pit lane that leaves and rejoins on the start straight, simple garages, grid slots, and an 80 km/h limiter.
 - **Done when:** all of it can be driven over or hit without glitches.
 
 ### Stage 8: Editing (checkpoint, in your order)

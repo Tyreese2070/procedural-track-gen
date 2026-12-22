@@ -15,9 +15,9 @@ public sealed class HapticSynth
     private const double Smoothing = 1.0 / (Rate * 0.004);
 
     private readonly Lock _gate = new();
-    private readonly double[] _now = new double[10];
-    private readonly double[] _wanted = new double[10];
-    private readonly double[] _phase = new double[8];
+    private readonly double[] _now = new double[12];
+    private readonly double[] _wanted = new double[12];
+    private readonly double[] _phase = new double[9];
     private uint _random = 2463534242;
     private double _roughNoise;
     private double _groundNoise;
@@ -32,6 +32,7 @@ public sealed class HapticSynth
             [
                 feel.Grip, feel.Side, feel.FrontSlide, feel.RearSlide, feel.Braking,
                 feel.LockUp, feel.WheelSpin, feel.Ground, feel.Thump, strength,
+                feel.KerbLeft, feel.KerbRight,
             ];
             next.CopyTo(_wanted);
             _speed = feel.Speed;
@@ -41,7 +42,7 @@ public sealed class HapticSynth
     /// <summary>Fills left/right pairs, between -1 and 1.</summary>
     public void Render(Span<float> pairs)
     {
-        Span<double> wanted = stackalloc double[10];
+        Span<double> wanted = stackalloc double[12];
         double speed;
         lock (_gate)
         {
@@ -74,6 +75,8 @@ public sealed class HapticSynth
             double judder = Math.Tanh(3 * Wave(4, 31)) * 0.45 * locked;
             double spinning = Wave(5, 88) * (0.6 + (0.4 * Wave(6, 23))) * 0.4 * spin;
             double rough = _groundNoise * 8 * ground;
+            // One knock for each ridge passed, up to what the motors can follow.
+            double ridge = Math.Tanh(2.5 * Wave(8, Math.Clamp(speed / 0.9, 8, 62))) * 0.8;
             double knock = Wave(7, 50) * 0.8 * thump;
 
             // The outside of the corner carries the load, so that hand feels it most.
@@ -81,8 +84,8 @@ public sealed class HapticSynth
             double clear = 1 - (0.7 * rear);
             double both = slowing + judder + (spinning * clear) + rough + knock + step;
             double cornering = (hum + scrub) * clear;
-            pairs[i] = (float)(Math.Tanh(both + (cornering * (0.65 - (0.35 * side)))) * strength);
-            pairs[i + 1] = (float)(Math.Tanh(both + (cornering * (0.65 + (0.35 * side)))) * strength);
+            pairs[i] = (float)(Math.Tanh(both + (ridge * _now[10]) + (cornering * (0.65 - (0.35 * side)))) * strength);
+            pairs[i + 1] = (float)(Math.Tanh(both + (ridge * _now[11]) + (cornering * (0.65 + (0.35 * side)))) * strength);
         }
     }
 

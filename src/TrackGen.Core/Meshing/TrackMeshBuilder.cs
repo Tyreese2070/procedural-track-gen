@@ -3,8 +3,8 @@ using TrackGen.Core.Track;
 
 namespace TrackGen.Core.Meshing;
 
-/// <summary>Builds the road, grass verges, land and racing line as separate pieces.</summary>
-public static class TrackMeshBuilder
+/// <summary>Builds every part of the circuit as separate, named pieces.</summary>
+public static partial class TrackMeshBuilder
 {
     internal const double LandCell = 8;
     private const double RoadStep = 2;
@@ -14,15 +14,11 @@ public static class TrackMeshBuilder
     private const double HorizonCell = 64;
     private const double HorizonMargin = 4500;
 
-    // Land under the road sits this much lower, so it can never poke through.
-    private const double Tuck = 0.5;
-    internal const double VergeWidth = 12;
-    internal const double VergeDrop = 0.7;
-
     public static TrackModel Build(Circuit track, CancellationToken cancel = default)
     {
         var curve = new TrackCurve(track);
         var ground = new GroundModel(track, curve);
+        var beside = new CrossSection(track, curve, ground);
         var meshes = new List<MeshData>();
         int chunks = Math.Max(1, Maths.Round(track.Length / ChunkLength));
         var pieces = new MeshData[chunks][];
@@ -32,20 +28,18 @@ public static class TrackMeshBuilder
             pieces[c] =
             [
                 Road(track, curve, from, to, $"ROAD_{c:D2}"),
-                Verge(track, curve, ground, from, to, 1, $"VERGE_R_{c:D2}"),
-                Verge(track, curve, ground, from, to, -1, $"VERGE_L_{c:D2}"),
+                .. Beside(track, curve, beside, from, to, 1, $"R_{c:D2}"),
+                .. Beside(track, curve, beside, from, to, -1, $"L_{c:D2}"),
                 RacingLine(track, curve, from, to, $"LINE_{c:D2}"),
             ];
         });
         meshes.AddRange(pieces.SelectMany(p => p));
-        meshes.Add(StartLine(curve, track.StartLine));
+        meshes.Add(Paint(track, curve, beside));
+        AddPitBuildings(meshes, track, curve, beside);
         cancel.ThrowIfCancellationRequested();
-        AddLand(meshes, track, ground, cancel);
-        return new TrackModel(track, curve, ground, meshes);
+        AddLand(meshes, track, ground, beside, cancel);
+        return new TrackModel(track, curve, ground, beside, meshes);
     }
-
-    /// <summary>How far the land is lowered at a distance from the road edge.</summary>
-    internal static double TuckDepth(double fromEdge) => Tuck * (1 - Maths.SmoothStep((fromEdge - 1) / 11));
 
     private static MeshData Road(Circuit track, TrackCurve curve, double from, double to, string name)
     {
@@ -60,55 +54,15 @@ public static class TrackMeshBuilder
             for (int c = 0; c <= Columns; c++)
             {
                 double across = width * c / Columns;
-                strip.Add(p, across - p.WidthLeft, p.Z, (-p.TangentX * p.Grade, -p.TangentY * p.Grade), across, width - across, speed, p.Grade);
+                strip.Add(p, across - p.WidthLeft, p.HeightAcross(across - p.WidthLeft), RoadSlope(p), across, width - across, speed, p.Grade);
             }
         }
 
         return strip.Build(MeshKind.Road, name);
     }
 
-    private static MeshData Verge(
-        Circuit track, TrackCurve curve, GroundModel ground, double from, double to, int side, string name)
-    {
-        double[] steps = [0, 0.25, 0.55, 1];
-        int rows = Math.Max(1, (int)Math.Ceiling((to - from) / RoadStep));
-        var strip = new StripBuilder(rows + 1, steps.Length);
-        for (int r = 0; r <= rows; r++)
-        {
-            double s = from + ((to - from) * r / rows);
-            var p = curve.At(s);
-            double half = side > 0 ? p.WidthRight : p.WidthLeft, bend = TightestBend(curve, s, side);
-            double reach = bend > 0 ? Math.Clamp((0.85 / bend) - half, 0.2, VergeWidth) : VergeWidth; // never fold inside a hairpin
-            for (int c = 0; c < steps.Length; c++)
-            {
-                // Columns always run from the driver's left to right, which keeps the triangles facing up.
-                double part = steps[side > 0 ? c : steps.Length - 1 - c], off = part * reach, across = side * (half + off);
-                double x = p.X + (p.NormalX * across), y = p.Y + (p.NormalY * across);
-                double land = part > 0 ? ground.Height(x, y) : p.Z;
-
-                // Start level with the road and end just below the land, so the two always meet.
-                double z = land - (part * part * (TuckDepth(off) + VergeDrop));
-                var slope = part > 0 ? Slope(ground, x, y, 4) : (-p.TangentX * p.Grade, -p.TangentY * p.Grade);
-                strip.Add(p, across, z, slope, 0, 0, 0, 0);
-            }
-        }
-
-        return strip.Build(MeshKind.Verge, name);
-    }
-
-    /// <summary>Sharpest turn towards one side near a point, measured on the drawn curve itself.</summary>
-    private static double TightestBend(TrackCurve curve, double s, int side)
-    {
-        double most = 0;
-        for (double d = -6; d <= 6; d += 1)
-        {
-            var a = curve.At(s + d - 0.5);
-            var b = curve.At(s + d + 0.5);
-            most = Math.Max(most, side * ((a.TangentX * b.TangentY) - (a.TangentY * b.TangentX)));
-        }
-
-        return most;
-    }
+    private static (double X, double Y) RoadSlope(in TrackPoint p) =>
+        ((-p.TangentX * p.Grade) + (p.NormalX * p.Bank), (-p.TangentY * p.Grade) + (p.NormalY * p.Bank));
 
     private static MeshData RacingLine(Circuit track, TrackCurve curve, double from, double to, string name)
     {
@@ -118,34 +72,18 @@ public static class TrackMeshBuilder
         {
             double s = from + ((to - from) * r / rows);
             var p = curve.At(s);
-            double offset = curve.Read(track.LineOffset, s), speed = curve.Read(track.Speed, s), push = curve.Read(track.Acceleration, s);
+            double middle = curve.Read(track.LineOffset, s), speed = curve.Read(track.Speed, s), push = curve.Read(track.Acceleration, s);
             for (int c = 0; c < 2; c++)
             {
-                strip.Add(p, offset + (c == 0 ? -0.3 : 0.3), p.Z + 0.05, (0, 0), c, 1 - c, push, speed);
+                double offset = middle + (c == 0 ? -0.3 : 0.3);
+                strip.Add(p, offset, p.HeightAcross(offset) + 0.05, (0, 0), c, 1 - c, push, speed);
             }
         }
 
         return strip.Build(MeshKind.RacingLine, name);
     }
 
-    private static MeshData StartLine(TrackCurve curve, double at)
-    {
-        var strip = new StripBuilder(2, 2);
-        for (int r = 0; r < 2; r++)
-        {
-            var p = curve.At(at + (r * 0.8));
-            strip.Add(p, -p.WidthLeft + 0.3, p.Z + 0.03, (0, 0), 0, 0, 0, 0);
-            strip.Add(p, p.WidthRight - 0.3, p.Z + 0.03, (0, 0), 0, 0, 0, 0);
-        }
-
-        return strip.Build(MeshKind.StartLine, "START_LINE");
-    }
-
-    private static (double X, double Y) Slope(GroundModel ground, double x, double y, double reach) => (
-        -(ground.Height(x + reach, y) - ground.Height(x - reach, y)) / (2 * reach),
-        -(ground.Height(x, y + reach) - ground.Height(x, y - reach)) / (2 * reach));
-
-    private static void AddLand(List<MeshData> meshes, Circuit track, GroundModel ground, CancellationToken cancel)
+    private static void AddLand(List<MeshData> meshes, Circuit track, GroundModel ground, CrossSection beside, CancellationToken cancel)
     {
         // Both grids line up with multiples of the coarse cell, so their borders meet.
         double Snap(double v, bool up) => (up ? Math.Ceiling(v / HorizonCell) : Math.Floor(v / HorizonCell)) * HorizonCell;
@@ -155,8 +93,8 @@ public static class TrackMeshBuilder
         var fine = new HeightField(x0, y0, x1, y1, LandCell);
         fine.Fill((x, y) =>
         {
-            double z = ground.Height(x, y, out double distance);
-            return distance > 60 ? z : z - TuckDepth(distance - HalfWidth(track));
+            double z = ground.Height(x, y, out double distance, out int nearest, out int side);
+            return nearest < 0 ? z : z - beside.TuckAt(nearest, side * distance);
         }, cancel);
         for (int j = 0; j < fine.CellsY; j += LandChunkCells)
         {
@@ -175,8 +113,6 @@ public static class TrackMeshBuilder
             Within(c.X, c.Y, HorizonCell - 1) && Within(c.X + HorizonCell, c.Y + HorizonCell, HorizonCell - 1)));
     }
 
-    private static double HalfWidth(Circuit track) => Math.Max(track.WidthRight.Max(), track.WidthLeft.Max());
-
     /// <summary>Collects rows of points across the road into a triangle strip.</summary>
     private sealed class StripBuilder(int rows, int columns)
     {
@@ -184,7 +120,11 @@ public static class TrackMeshBuilder
         private readonly float[] _normals = new float[rows * columns * 3];
         private readonly float[] _edges = new float[rows * columns * 2];
         private readonly float[] _data = new float[rows * columns * 2];
+        private readonly bool[] _solid = new bool[rows];
         private int _count;
+
+        /// <summary>Marks the row being added as having some width. Stretches with none are left out.</summary>
+        public void RowIsSolid() => _solid[_count / columns] = true;
 
         public void Add(TrackPoint p, double across, double z, (double X, double Y) slope, double e0, double e1, double d0, double d1)
         {
@@ -197,23 +137,27 @@ public static class TrackMeshBuilder
             (_data[i * 2], _data[(i * 2) + 1]) = ((float)d0, (float)d1);
         }
 
-        public MeshData Build(MeshKind kind, string name)
+        /// <param name="kind">What the piece is.</param>
+        /// <param name="name">Its stable name.</param>
+        /// <param name="onlySolid">Leave out stretches where neither row was marked as solid.</param>
+        public MeshData Build(MeshKind kind, string name, bool onlySolid = false)
         {
-            var indices = new int[(rows - 1) * (columns - 1) * 6];
-            int k = 0;
+            var indices = new List<int>((rows - 1) * (columns - 1) * 6);
             for (int r = 0; r < rows - 1; r++)
             {
+                if (onlySolid && !_solid[r] && !_solid[r + 1])
+                {
+                    continue;
+                }
+
                 for (int c = 0; c < columns - 1; c++)
                 {
                     int a = (r * columns) + c, b = a + columns;
-                    foreach (int v in (ReadOnlySpan<int>)[a, b, a + 1, b, b + 1, a + 1])
-                    {
-                        indices[k++] = v;
-                    }
+                    indices.AddRange([a, b, a + 1, b, b + 1, a + 1]);
                 }
             }
 
-            return new MeshData(kind, name, _positions, _normals, _edges, _data, indices);
+            return new MeshData(kind, name, _positions, _normals, _edges, _data, [.. indices]);
         }
     }
 

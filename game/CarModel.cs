@@ -47,7 +47,9 @@ public partial class CarModel : Node3D
     {
         var front = model.OnRacingLine(distance + HalfWheelbase, 0);
         var rear = model.OnRacingLine(distance - HalfWheelbase, 0);
-        LookAtFromPosition((front + rear) / 2, front);
+        var p = model.Curve.At(distance);
+        var right = TrackView.ToGodot(p.NormalX, p.NormalY, p.HeightAcross(1) - p.HeightAcross(0)); // leans with the banking
+        LookAtFromPosition((front + rear) / 2, front, right.Cross(front - rear).Normalized());
     }
 
     /// <summary>Turns the front wheels. Radians, positive to the right.</summary>

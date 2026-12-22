@@ -9,7 +9,15 @@ public enum MeshKind
     /// <summary>Coarse hills beyond the detailed land.</summary>
     Horizon,
     RacingLine,
-    StartLine,
+
+    /// <summary>White paint: start line and grid slots.</summary>
+    Paint,
+    Kerb,
+
+    /// <summary>Gravel, tarmac runoff and the pit lane.</summary>
+    Runoff,
+    Barrier,
+    Garage,
 }
 
 /// <summary>
@@ -20,8 +28,14 @@ public enum MeshKind
 /// <param name="Name">A stable name, such as ROAD_03.</param>
 /// <param name="Positions">x, y, z per vertex.</param>
 /// <param name="Normals">x, y, z per vertex.</param>
-/// <param name="Edges">Road only: metres from the left edge and from the right edge, per vertex.</param>
-/// <param name="Data">Speed (m/s) and gradient for the road; acceleration and speed for the racing line.</param>
+/// <param name="Edges">
+/// Road: metres from the left and right edges. Kerb, barrier and garage: metres along the lap, and across or up.
+/// Runoff: metres in from each of its edges.
+/// </param>
+/// <param name="Data">
+/// Road: speed (m/s) and gradient. Racing line: acceleration and speed. Runoff: 0 gravel, 1 tarmac, 2 pit lane.
+/// Barrier: 0 steel, 1 tyres, 2 concrete.
+/// </param>
 /// <param name="Indices">Three per triangle.</param>
 public sealed record MeshData(
     MeshKind Kind, string Name, float[] Positions, float[] Normals, float[] Edges, float[] Data, int[] Indices)
@@ -31,4 +45,5 @@ public sealed record MeshData(
 
 /// <summary>Everything needed to show a circuit in 3D.</summary>
 public sealed record TrackModel(
-    Track.Circuit Track, Track.TrackCurve Curve, Land.GroundModel Ground, IReadOnlyList<MeshData> Meshes);
+    Track.Circuit Track, Track.TrackCurve Curve, Land.GroundModel Ground, Land.CrossSection Beside,
+    IReadOnlyList<MeshData> Meshes);

@@ -66,7 +66,7 @@ public class ModelTests(ITestOutputHelper output)
             var p = model.Curve.At(s);
             for (double across = -p.WidthLeft; across <= p.WidthRight; across += 0.9)
             {
-                smallest = Math.Min(smallest, p.Z - land.Height(p.X + (p.NormalX * across), p.Y + (p.NormalY * across)));
+                smallest = Math.Min(smallest, p.HeightAcross(across) - land.Height(p.X + (p.NormalX * across), p.Y + (p.NormalY * across)));
             }
         }
 
@@ -75,10 +75,16 @@ public class ModelTests(ITestOutputHelper output)
 
         // The outer edge of every verge must end below the land, or there would be a visible gap.
         double highest = double.NegativeInfinity;
-        foreach (var verge in model.Meshes.Where(m => m.Kind == MeshKind.Verge))
+        foreach (var verge in model.Meshes.Where(m => m.Name.StartsWith("VERGE")))
         {
+            var used = verge.Indices.ToHashSet();
             for (int v = verge.Name.Contains("_R_") ? 3 : 0; v < verge.VertexCount; v += 4)
             {
+                if (!used.Contains(v))
+                {
+                    continue;
+                }
+
                 double x = verge.Positions[v * 3], y = verge.Positions[(v * 3) + 1];
                 double above = verge.Positions[(v * 3) + 2] - land.Height(x, y);
                 if (above > -0.1)

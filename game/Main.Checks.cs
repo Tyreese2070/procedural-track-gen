@@ -6,7 +6,7 @@ namespace TrackGen.Game;
 
 /// <summary>
 /// Automated checks from the command line, after "--":
-/// --seed=1 --spa --quality=high --view=corner:3 (or ride) --colour=speed --screenshot=C:/file.png --benchmark --controls
+/// --seed=1 --spa --quality=high --view=corner:3 (or ride, or at:250:9) --colour=speed --screenshot=C:/file.png --benchmark --controls
 /// </summary>
 public partial class Main
 {
@@ -35,6 +35,15 @@ public partial class Main
         else if (view == "ride")
         {
             _camera.ToggleRide();
+        }
+        else if (view.StartsWith("at:", StringComparison.Ordinal))
+        {
+            // --view=at:250:9 looks along the lap from 9 metres above the road, 250 metres round.
+            string[] parts = view.Split(':');
+            double from = double.Parse(parts[1]), above = double.Parse(parts[2]);
+            var eye = _view.Model.OnRacingLine(from, above);
+            _camera.ProcessMode = ProcessModeEnum.Disabled;
+            _camera.LookAtFromPosition(eye, _view.Model.OnRacingLine(from + 45, 0));
         }
 
         if (args.TryGetValue("drive", out string? seconds))
