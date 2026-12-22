@@ -6,13 +6,14 @@ namespace TrackGen.Core.Land;
 public sealed class GroundModel
 {
     private readonly Circuit _track;
+    private readonly Surroundings _around;
     private readonly double[] _x;
     private readonly double[] _y;
     private readonly double[] _z;
 
     public GroundModel(Circuit track, TrackCurve curve)
     {
-        _track = track;
+        (_track, _around) = (track, new Surroundings(track));
         int n = track.Count;
         (_x, _y, _z) = (new double[n], new double[n], new double[n]);
         for (int i = 0; i < n; i++)
@@ -21,6 +22,9 @@ public sealed class GroundModel
             (_x[i], _y[i], _z[i]) = (p.X, p.Y, p.Z);
         }
     }
+
+    /// <summary>The land further out, where the road no longer matters.</summary>
+    public Surroundings Around => _around;
 
     /// <summary>Finished land height, before it is tucked under the road.</summary>
     public double Height(double x, double y) => Height(x, y, out _);
@@ -42,7 +46,7 @@ public sealed class GroundModel
         if (away > _track.GroundFlatDistance + _track.GroundBlendDistance)
         {
             (distance, nearest, side) = (away, -1, 1);
-            return _track.NaturalGround(x, y);
+            return _around.Height(x, y);
         }
 
         int n = _x.Length;
@@ -67,7 +71,7 @@ public sealed class GroundModel
         roadHeight -= _track.Bank[nearest] * side * Math.Min(distance, half);
         double shaped = Maths.Mix(roadHeight, heights / weights, Maths.SmoothStep((distance - 7) / 12));
         double natural = Maths.SmoothStep((distance - _track.GroundFlatDistance) / _track.GroundBlendDistance);
-        return natural <= 0 ? shaped : Maths.Mix(shaped, _track.NaturalGround(x, y), natural);
+        return natural <= 0 ? shaped : Maths.Mix(shaped, _around.Height(x, y), natural);
     }
 
     /// <summary>Never more than the real distance to the centreline.</summary>

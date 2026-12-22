@@ -36,22 +36,12 @@ public sealed class ForestMap
         CellsX = (int)((track.X.Max() + margin - Left) / Cell) + 1;
         CellsY = (int)((track.Y.Max() + margin - Top) / Cell) + 1;
         _cover = new float[CellsX * CellsY];
-        int salt = 17;
-        foreach (char c in track.Seed.Length > 0 ? track.Seed : track.Name)
-        {
-            salt = unchecked((salt * 31) + c); // the same on every computer, unlike GetHashCode
-        }
-
-        var woods = new Landscape(salt);
+        var woods = new Woods(track);
         Parallel.For(0, CellsY, new ParallelOptions { CancellationToken = cancel }, j =>
         {
             for (int i = 0; i < CellsX; i++)
             {
-                double x = Left + (i * Cell), y = Top + (j * Cell);
-
-                // Woods of a few hundred metres, with ragged edges and clearings.
-                double shape = woods.Height(x * 1.9, y * 1.9) + (0.35 * woods.Height((x * 7) + 900, y * 7));
-                _cover[(j * CellsX) + i] = (float)Maths.SmoothStep((shape + 0.12) / 0.3);
+                _cover[(j * CellsX) + i] = (float)woods.At(Left + (i * Cell), Top + (j * Cell));
             }
         });
     }

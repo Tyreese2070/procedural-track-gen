@@ -54,7 +54,7 @@ public sealed partial class Trackside
         Action[] steps =
         [
             all.AddPits, all.AddGantry, all.AddStands, all.AddMarshals, all.AddBrakeBoards,
-            all.AddAdverts, all.AddBridge, all.AddFences, all.AddServiceRoad,
+            all.AddAdverts, all.AddBridge, all.AddFences, all.AddServiceRoad, all.AddCity,
         ];
         foreach (var step in steps)
         {
@@ -62,7 +62,7 @@ public sealed partial class Trackside
             step();
         }
 
-        foreach (var prop in all._props)
+        foreach (var prop in all._props.Where(p => p.Kind != PropKind.Building))
         {
             all.KeepTreesOff(prop);
         }

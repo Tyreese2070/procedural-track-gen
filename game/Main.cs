@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Godot;
 using TrackGen.Core.Generation;
+using TrackGen.Core.Land;
 using TrackGen.Core.Meshing;
 using TrackGen.Core.Storage;
 using TrackGen.Core.Track;
@@ -38,6 +39,7 @@ public partial class Main : Node3D
     private readonly ConfigFile _settings = new();
     private CancellationTokenSource _work = new();
     private bool _spa;
+    private Terrain _terrain;
 
     public Main()
     {
@@ -68,6 +70,9 @@ public partial class Main : Node3D
         var time = args.TryGetValue("time", out string? hour)
             ? Enum.Parse<TimeOfDay>(hour, ignoreCase: true)
             : (TimeOfDay)Math.Clamp(_settings.GetValue("graphics", "time", 0).AsInt32(), 0, 2);
+        _terrain = args.TryGetValue("terrain", out string? around)
+            ? Enum.Parse<Terrain>(around, ignoreCase: true)
+            : (Terrain)Math.Clamp(_settings.GetValue("graphics", "terrain", 0).AsInt32(), 0, 3);
         BuildScreen(quality, time);
         _daylight.Show(time);
         SetQuality(quality);
@@ -212,7 +217,7 @@ public partial class Main : Node3D
         bool triggers = _settings.GetValue("controller", "triggers", true).AsBool();
         _drive.Audio.Loudness = Math.Clamp(_settings.GetValue("sound", "loudness", 0.7).AsDouble(), 0, 1);
         (_drive.Rumble, _drive.TriggerEffects) = (rumble ? 1 : 0, triggers);
-        _panel.Build(quality, time, hasSpa: Godot.FileAccess.FileExists(SpaFile), rumble, triggers, _drive.Audio.Loudness);
+        _panel.Build(quality, time, _terrain, hasSpa: Godot.FileAccess.FileExists(SpaFile), rumble, triggers, _drive.Audio.Loudness);
         _panel.LoudnessChanged += v =>
         {
             _drive.Audio.Loudness = v;
@@ -239,6 +244,15 @@ public partial class Main : Node3D
         _panel.ColourChanged += _view.SetColour;
         _panel.LineToggled += _view.ShowLine;
         _panel.NumbersToggled += _view.ShowNumbers;
+        _panel.TerrainChanged += t =>
+        {
+            _terrain = t;
+            Remember("graphics", "terrain", (int)t);
+            if (_view.Model is { } model)
+            {
+                Show(_ => model.Track, _spa, sameTrack: true);
+            }
+        };
         _panel.TimeChanged += t =>
         {
             _daylight.Show(t);
@@ -295,20 +309,28 @@ public partial class Main : Node3D
     /// <param name="make">Makes the track, away from the main thread.</param>
     /// <param name="spa">This is the real Spa.</param>
     /// <param name="opened">This comes from a file.</param>
+    /// <param name="sameTrack">Only its surroundings changed, so the camera stays where it is.</param>
     /// <param name="edited">This is the track being edited, so the camera stays where it is.</param>
-    private async void Show(Func<CancellationToken, Circuit?> make, bool spa, bool opened = false, bool edited = false)
+    private async void Show(Func<CancellationToken, Circuit?> make, bool spa, bool opened = false, bool edited = false, bool sameTrack = false)
     {
         _work.Cancel();
         _work = new CancellationTokenSource();
         var cancel = _work.Token;
         _panel.SetBusy(true);
+        var terrain = _terrain;
         try
         {
             var clock = Stopwatch.StartNew();
             var (model, plants) = await Task.Run(
                 () =>
                 {
-                    var made = make(cancel) is { } track ? TrackMeshBuilder.Build(track, cancel) : null;
+                    var track = make(cancel);
+                    if (track is not null && !opened)
+                    {
+                        track.Terrain = terrain; // opened tracks keep their own
+                    }
+
+                    var made = track is null ? null : TrackMeshBuilder.Build(track, cancel);
                     return (made, made is null ? [] : PlantView.Arrange(made.Planting));
                 },
                 cancel);
@@ -329,6 +351,10 @@ public partial class Main : Node3D
                     _editor.SetModel(model);
                     KeepLastEdit(model.Track);
                 }
+                else if (sameTrack)
+                {
+                    _camera.Refresh(model);
+                }
                 else
                 {
                     _camera.SetModel(model);
@@ -340,6 +366,8 @@ public partial class Main : Node3D
                 if (opened)
                 {
                     _panel.ShowRecipe(model.Track);
+                    _terrain = model.Track.Terrain;
+                    _panel.Terrain = _terrain;
                 }
 
                 GD.Print($"{model.Track.Name}: {ready:F0} ms in the background, {clock.Elapsed.TotalMilliseconds - ready:F0} ms to show");

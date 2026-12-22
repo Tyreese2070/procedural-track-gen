@@ -7,7 +7,7 @@ namespace TrackGen.Game;
 /// <summary>
 /// Automated checks from the command line, after "--":
 /// --seed=1 --spa --quality=high --view=corner:3 (or ride, at:250:9, prop:Truck:0:-20:5) --colour=speed --screenshot=C:/file.png --benchmark --controls
-/// --time=evening picks the light, --clean hides everything but the scene
+/// --time=evening picks the light, --terrain=beach the surroundings, --clean hides everything but the scene
 /// --edit=4 selects a corner, --edit=draw opens the drawing page, --editing checks all the editing tools
 /// </summary>
 public partial class Main
@@ -63,6 +63,17 @@ public partial class Main
             var (x, y) = prop.At(6 / prop.ScaleX, double.Parse(parts[3]) / prop.ScaleY);
             _camera.ProcessMode = ProcessModeEnum.Disabled;
             _camera.LookAtFromPosition(TrackView.ToGodot(x, y, prop.Z + double.Parse(parts[4])), TrackView.ToGodot(prop.X, prop.Y, prop.Z + 2));
+        }
+
+        else if (view == "sea" && _view.Model.Meshes.FirstOrDefault(m => m.Kind == MeshKind.Sea) is { } sea)
+        {
+            var near = (TrackView.ToGodot(sea.Positions[0], sea.Positions[1], sea.Positions[2]) + TrackView.ToGodot(sea.Positions[3], sea.Positions[4], sea.Positions[5])) / 2;
+            var far = (TrackView.ToGodot(sea.Positions[6], sea.Positions[7], sea.Positions[8]) + TrackView.ToGodot(sea.Positions[9], sea.Positions[10], sea.Positions[11])) / 2;
+            var away = (far - near).Normalized();
+            _camera.ProcessMode = ProcessModeEnum.Disabled;
+var eye = near - (away * 20);
+            eye.Y = (float)_view.Model.Ground.Height(eye.X, eye.Z) + 14;
+            _camera.LookAtFromPosition(eye, near + (away * 260) + (away.Cross(Vector3.Up) * 260));
         }
 
         if (args.TryGetValue("edit", out string? corner))

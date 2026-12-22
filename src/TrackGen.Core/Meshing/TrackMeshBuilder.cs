@@ -53,6 +53,13 @@ public static partial class TrackMeshBuilder
         }
 
         meshes.AddRange(trackside.Meshes);
+        if (ground.Around.SeaLevel is { } sea)
+        {
+            var corners = ground.Around.Water();
+            float[] at = [.. corners.SelectMany(c => (float[])[(float)c.X, (float)c.Y, (float)sea])], up = [.. corners.SelectMany(_ => (float[])[0, 0, 1])];
+            meshes.Add(new MeshData(MeshKind.Sea, "SEA", at, up, [], [], [0, 1, 2, 1, 3, 2]));
+        }
+
         return new TrackModel(track, curve, ground, beside, meshes, planting, trackside);
     }
 
@@ -149,7 +156,7 @@ public static partial class TrackMeshBuilder
 
         // One row of coarse cells dips under the detailed land, which hides any cracks along the join.
         bool Within(double x, double y, double inset) => x > x0 + inset && x < x1 - inset && y > y0 + inset && y < y1 - inset;
-        coarse.Fill((x, y) => track.NaturalGround(x, y) - (Within(x, y, 1) ? 4 : 0), cancel);
+        coarse.Fill((x, y) => ground.Around.Height(x, y) - (Within(x, y, 1) ? 4 : 0), cancel);
         meshes.Add(coarse.Chunk(MeshKind.Horizon, "HORIZON", 0, 0, int.MaxValue, c =>
             Within(c.X, c.Y, HorizonCell - 1) && Within(c.X + HorizonCell, c.Y + HorizonCell, HorizonCell - 1)));
     }

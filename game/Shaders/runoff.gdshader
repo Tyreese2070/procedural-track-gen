@@ -6,6 +6,7 @@ uniform sampler2D gravel_normal : hint_normal, filter_linear_mipmap_anisotropic,
 uniform sampler2D asphalt_colour : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D asphalt_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass_colour : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 edge_colour = vec3(0.055, 0.076, 0.02);
 varying vec3 world;
 varying vec3 world_normal;
 
@@ -43,7 +44,7 @@ void fragment() {
 		strength = 1.5;
 		// Grass creeps in at the edges.
 		float creep = 1.0 - smoothstep(0.1, 0.5, edge + 0.5 * (noise(world.xz * 1.7) - 0.5) + 0.35 * (noise(world.xz * 7.0) - 0.5));
-		colour = mix(colour, vec3(0.055, 0.076, 0.02) * detail(texture(grass_colour, at).rgb, 0.245), creep);
+		colour = mix(colour, edge_colour * detail(texture(grass_colour, at).rgb, 0.245), creep);
 	}
 	ALBEDO = colour;
 	ROUGHNESS = 0.9;

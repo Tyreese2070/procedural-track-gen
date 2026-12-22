@@ -64,7 +64,8 @@ public static class TrackFile
                 [.. t.Corners.Select(c => new SavedCorner(c.Name, c.Start, c.End, c.Angle, c.Radius, c.Module))],
                 new SavedRoad(t.X, t.Y, t.Z, t.Curvature, t.Grade, t.WidthRight, t.WidthLeft),
                 new SavedDetail(t.Bank, t.Right.All, t.Left.All, t.Pit),
-                t.Design),
+                t.Design,
+                t.Terrain),
             Options);
     }
 
@@ -123,6 +124,7 @@ public static class TrackFile
             Earthworks = s.Earthworks,
             Elements = [.. s.Elements.Select(ToElement)],
             Design = s.Design,
+            Terrain = s.Terrain,
         };
         double[][] into = [track.X, track.Y, track.Z, track.Curvature, track.Grade, track.WidthRight, track.WidthLeft];
         foreach (var (from, to) in s.Road.All.Zip(into))
@@ -172,7 +174,7 @@ public static class TrackFile
         int Format, int Generator, string Name, string Seed, TrackWeights Weights, int? RelaxedCorners, LandShape Land,
         int Direction, double Length, double StartStraight, double StartLine, double Earthworks,
         SavedElement[] Elements, SavedCorner[] Corners, SavedRoad Road, SavedDetail? Detail = null,
-        TrackDesign? Design = null);
+        TrackDesign? Design = null, Terrain Terrain = Terrain.Forest);
 
     private sealed record SavedElement(
         ElementKind Kind, CornerModule Module, double Length, double Angle, double OriginalAngle, double Radius, double MinLength, double MaxLength);

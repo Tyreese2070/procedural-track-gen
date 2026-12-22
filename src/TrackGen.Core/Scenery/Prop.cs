@@ -20,6 +20,9 @@ public enum PropKind
     PitTower,
     Truck,
     Hospitality,
+
+    /// <summary>A city building, 1 metre each way before scaling.</summary>
+    Building,
 }
 
 /// <summary>
@@ -59,6 +62,7 @@ public readonly record struct Prop(PropKind Kind, double X, double Y, double Z, 
         PropKind.PitTower => (9, 9),
         PropKind.Truck => (2.6, 16),
         PropKind.Hospitality => (14, 9),
+        PropKind.Building => (1, 1),
         PropKind.AdBoard => (PropModels.BoardWidth, 0.1),
         _ => (0.4, 0.4),
     };

@@ -15,6 +15,8 @@
 
 The skies had their sun dimmed by `tools/blender/prepare_skies.py`, because the game adds its own sunlight.
 
+`textures/sand_*` is aerial_beach_01, from Poly Haven (CC0).
+
 **Plants**, also from Poly Haven (CC0), photographed from 32 directions by `tools/blender/photograph_plants.py` and `photograph_grass.py`:
 
 | File | Original |

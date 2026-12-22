@@ -1,4 +1,5 @@
 using Godot;
+using TrackGen.Core.Land;
 using TrackGen.Core.Meshing;
 using TrackGen.Core.Scenery;
 using TrackGen.Core.Track;
@@ -17,11 +18,12 @@ public enum RoadColour
 public partial class TrackView : Node3D
 {
     private readonly ShaderMaterial _road = Load("road", "asphalt");
-    private readonly ShaderMaterial _land = Load("land", "grass", "forest_floor");
+    private readonly ShaderMaterial _land = Load("land", "grass", "forest_floor", "sand", "asphalt");
     private readonly ShaderMaterial _line = Load("racing_line");
     private readonly ShaderMaterial _kerb = Load("kerb", "concrete");
     private readonly ShaderMaterial _runoff = Load("runoff", "gravel", "asphalt", "grass");
     private readonly ShaderMaterial _barrier = Load("barrier", "concrete");
+    private readonly ShaderMaterial _sea = Load("sea");
     private readonly ShaderMaterial _fence = Load("fence");
     private readonly StandardMaterial3D _paint = new() { AlbedoColor = new Color(0.9f, 0.9f, 0.9f), Roughness = 0.8f };
     private readonly PlantView _plants = new();
@@ -88,6 +90,10 @@ public partial class TrackView : Node3D
         _grass.SetModel(model);
         _props.Show(model.Trackside.Props);
         ShowForestFloor(model.Planting.Forest);
+        var terrain = model.Track.Terrain;
+        _land.SetShaderParameter("terrain", (int)terrain);
+        _land.SetShaderParameter("sea", (float)(model.Ground.Around.SeaLevel ?? -1000));
+        _runoff.SetShaderParameter("edge_colour", terrain == Terrain.Desert ? new Vector3(0.36f, 0.26f, 0.16f) : new Vector3(0.055f, 0.076f, 0.02f));
         foreach (var child in GetChildren().Where(c => c is not (PlantView or GrassView or PropView)))
         {
             RemoveChild(child);
@@ -114,6 +120,7 @@ public partial class TrackView : Node3D
                     MeshKind.Runoff or MeshKind.Service => _runoff,
                     MeshKind.Barrier => _barrier,
                     MeshKind.Fence => _fence,
+                    MeshKind.Sea => _sea,
                     _ => _land,
                 },
                 CastShadow = mesh.Kind is MeshKind.Land or MeshKind.Barrier

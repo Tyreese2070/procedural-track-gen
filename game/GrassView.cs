@@ -1,4 +1,5 @@
 using Godot;
+using TrackGen.Core.Land;
 using TrackGen.Core.Meshing;
 using TrackGen.Core.Scenery;
 
@@ -34,6 +35,8 @@ public partial class GrassView : Node3D
 
     public void SetModel(TrackModel model)
     {
+        Visible = model.Track.Terrain != Terrain.Desert;
+        _look.SetShaderParameter("dunes", model.Track.Terrain == Terrain.Beach);
         _model = model;
         _version++;
         foreach (var piece in _shown.Values)

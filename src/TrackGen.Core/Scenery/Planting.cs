@@ -45,6 +45,16 @@ public sealed class Planting
     public static Planting Create(Circuit track, TrackCurve curve, GroundModel ground, CrossSection beside, Trackside built, CancellationToken cancel = default)
     {
         var forest = new ForestMap(track, curve, beside, built, MapMargin, cancel);
+        var terrain = track.Terrain;
+
+        // How thick the woods are, and how likely lone trees and bushes are in the open.
+        var (thick, lone, scrub) = terrain switch
+        {
+            Terrain.Desert => (0.0, 0.0, 0.03),
+            Terrain.Beach => (0.6, 0.002, 0.11),
+            Terrain.City => (0.0, 0.05, 0.02),
+            _ => (0.92, 0.006, 0.012),
+        };
         double x0 = track.X.Min() - NearMargin, x1 = track.X.Max() + NearMargin, y0 = track.Y.Min() - NearMargin, y1 = track.Y.Max() + NearMargin;
         var near = Rows(y0, y1, Spacing, cancel, (row, y, plants) =>
         {
@@ -53,13 +63,13 @@ public sealed class Planting
                 var dice = new Dice(i, row, 1);
                 double x = x0 + ((i + dice.Next()) * Spacing), at = y + (dice.Next() * Spacing);
                 double cover = forest.At(x, at), roll = dice.Next();
-                bool tree = roll < (cover * 0.92) + 0.006;
+                bool tree = roll < (cover * thick) + (terrain == Terrain.City && cover > 0.3 ? 0 : lone);
 
                 // Bushes gather along the edges of the woods.
-                bool bush = !tree && dice.Next() < 0.012 + (1.4 * cover * (1 - cover));
-                if ((tree || bush) && forest.IsFree(x, at, bush))
+                bool bush = !tree && dice.Next() < scrub + (thick * 1.5 * cover * (1 - cover));
+                if ((tree || bush) && forest.IsFree(x, at, bush) && ground.Around.PastShore(x, at) < (bush ? -70 : -110))
                 {
-                    plants.Add(Choose(ref dice, bush, x, at, ground.Height(x, at), forest, extra: tree && cover > 0.6 && dice.Next() > 0.4));
+                    plants.Add(Choose(ref dice, bush, x, at, ground.Height(x, at), forest, terrain, extra: tree && cover > 0.6 && dice.Next() > 0.4));
                 }
             }
         });
@@ -70,23 +80,24 @@ public sealed class Planting
             {
                 var dice = new Dice(i, row, 2);
                 double x = fx0 + ((i + dice.Next()) * FarSpacing), at = y + (dice.Next() * FarSpacing);
-                if ((x > x0 && x < x1 && at > y0 && at < y1) || dice.Next() > forest.At(x, at))
+                if ((x > x0 && x < x1 && at > y0 && at < y1) || dice.Next() > forest.At(x, at) * thick / 0.92 || ground.Around.PastShore(x, at) > -110)
                 {
                     continue;
                 }
 
                 // Seen only from far away, so fewer and larger trees stand in for many. Broad ones hide the gaps best.
-                var plant = Choose(ref dice, false, x, at, track.NaturalGround(x, at), forest, false);
+                var plant = Choose(ref dice, false, x, at, ground.Around.Height(x, at), forest, terrain, extra: false);
                 plants.Add(plant with { Height = plant.Height * 1.25f });
             }
         });
         return new Planting(forest, [.. near, .. far]);
     }
 
-    private static Plant Choose(ref Dice dice, bool bush, double x, double y, double z, ForestMap forest, bool extra)
+    private static Plant Choose(ref Dice dice, bool bush, double x, double y, double z, ForestMap forest, Terrain terrain, bool extra)
     {
         // Conifers and broadleaf trees keep to their own parts of a wood, with some mixing.
         double conifer = Maths.SmoothStep(((forest.At(x + 3000, y - 2100) - 0.5) * 1.2) + 0.45);
+        conifer = terrain switch { Terrain.Beach => 0.95, Terrain.City => 0.1, _ => conifer };
         double pick = dice.Next(), size = dice.Next();
         var (kind, low, high) = bush ? (pick < 0.5 ? PlantKind.Bush : PlantKind.WideBush, 1.3, 3.2)
             : dice.Next() < conifer
@@ -103,6 +114,9 @@ public sealed class Planting
                     < 0.55 => (PlantKind.RoundBroadleaf, 9.0, 15.0),
                     _ => (PlantKind.LightBroadleaf, 9.0, 14.0),
                 };
+        // Wind and drought keep plants low.
+        size *= terrain is Terrain.Beach or Terrain.Desert ? 0.5 : 1;
+        low *= terrain is Terrain.Beach or Terrain.Desert ? 0.6 : 1;
         return new Plant(kind, (float)x, (float)y, (float)z, (float)Maths.Mix(low, high, size), (float)(dice.Next() * Math.Tau), (float)dice.Next(), extra);
     }
 
@@ -118,23 +132,5 @@ public sealed class Planting
             }
         });
         return rows.SelectMany(r => r);
-    }
-
-    /// <summary>Random numbers fixed to a place in the grid, so the order of the work never matters.</summary>
-    private struct Dice(int i, int j, int salt)
-    {
-        private uint _state = unchecked((uint)((i * 374761393) ^ (j * 668265263) ^ (salt * 1274126177)));
-
-        public double Next()
-        {
-            unchecked
-            {
-                _state += 0x9E3779B9;
-                uint h = _state;
-                h = (h ^ (h >> 16)) * 0x21F0AAAD;
-                h = (h ^ (h >> 15)) * 0x735A2D97;
-                return (h ^ (h >> 15)) / 4294967296.0;
-            }
-        }
     }
 }

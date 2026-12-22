@@ -21,6 +21,9 @@ public enum Finish
 
     /// <summary>Paint in one of a few team colours, chosen by the object's variant.</summary>
     Team,
+
+    /// <summary>Rows of windows, in a style chosen by the object's variant.</summary>
+    Facade,
 }
 
 /// <summary>The shape of each kind of object, built from simple parts.</summary>
@@ -122,6 +125,9 @@ public static class PropModels
                     s.Box(-1.24, 1.24, y - 0.5, y + 0.5, -0.4, 1, _dark, Finish.Paint);
                 }
 
+                break;
+            case PropKind.Building:
+                s.Box(-0.5, 0.5, 0, 1, 0, 1, _concrete, Finish.Facade);
                 break;
             case PropKind.Hospitality:
                 s.Box(-7, 7, 0, 9, -2, 3.1, _white, Finish.Team);

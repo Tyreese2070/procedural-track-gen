@@ -18,6 +18,9 @@ public enum MeshKind
     Runoff,
     Barrier,
 
+    /// <summary>One flat sheet of water, seen from both sides.</summary>
+    Sea,
+
     /// <summary>Wire mesh and posts above a barrier.</summary>
     Fence,
 
