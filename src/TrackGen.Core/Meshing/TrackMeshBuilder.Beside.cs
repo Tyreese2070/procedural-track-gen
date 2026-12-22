@@ -118,11 +118,31 @@ public static partial class TrackMeshBuilder
 
         if (track.Pit is { } pit)
         {
-            foreach (double at in (ReadOnlySpan<double>)[pit.Start + PitLane.Ramp, pit.End - PitLane.Ramp])
+            foreach (double at in (ReadOnlySpan<double>)[pit.From, pit.To])
             {
                 double lane = pit.At(at)!.Value, a = pit.Side * lane;
                 Bar(at, at + 0.4, a - PitLane.HalfWidth, a + PitLane.HalfWidth, (p, s, across) =>
                     beside.HeightBeyond(p, s, pit.Side, Math.Abs(across) - (pit.Side > 0 ? p.WidthRight : p.WidthLeft)));
+            }
+
+            // A solid line keeps cars that join or leave apart from the others.
+            foreach (var (from, to) in (ReadOnlySpan<(double, double)>)[(pit.Start + 45, pit.From), (pit.To, pit.End - 45)])
+            {
+                int rows = (int)Math.Ceiling((to - from) / 3) + 1;
+                var strip = new StripBuilder(rows, 2);
+                for (int r = 0; r < rows; r++)
+                {
+                    double s = Maths.Mix(from, to, r / (rows - 1.0)), edge = (pit.At(s) ?? 0) - PitLane.HalfWidth;
+                    var p = curve.At(s);
+                    double[] ends = [pit.Side * edge, pit.Side * (edge + 0.2)];
+                    foreach (double across in ends.Order())
+                    {
+                        double past = Math.Abs(across) - (pit.Side > 0 ? p.WidthRight : p.WidthLeft);
+                        strip.Add(p, across, (past > 0 ? beside.HeightBeyond(p, s, pit.Side, past) : p.HeightAcross(across)) + 0.03, (0, 0), 0, 0, 0, 0);
+                    }
+                }
+
+                pieces.Add(strip.Build(MeshKind.Paint, "PAINT"));
             }
         }
 
@@ -137,7 +157,7 @@ public static partial class TrackMeshBuilder
             return;
         }
 
-        double from = pit.Start + PitLane.Ramp, to = pit.End - PitLane.Ramp;
+        double from = pit.From, to = pit.To;
         int rows = (int)Math.Ceiling((to - from) / 4) + 1;
         double Half(in TrackPoint p) => pit.Side > 0 ? p.WidthRight : p.WidthLeft;
         var wall = new WallBuilder(rows, pit.Side);

@@ -29,6 +29,9 @@ public enum MeshKind
 
     /// <summary>The shape of one kind of object, in its own axes.</summary>
     Prop,
+
+    /// <summary>Concrete that carries the road over another part of the lap.</summary>
+    Bridge,
 }
 
 /// <summary>

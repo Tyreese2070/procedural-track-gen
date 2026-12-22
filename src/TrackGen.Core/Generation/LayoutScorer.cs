@@ -23,12 +23,16 @@ internal static class LayoutScorer
 
         variety /= Math.Log(3);
 
-        double area = 0;
+        double area = 0, loop = 0;
         for (int i = 0; i < track.Count; i++)
         {
             int j = (i + 1) % track.Count;
-            area += ((track.X[i] * track.Y[j]) - (track.X[j] * track.Y[i])) / 2;
+            double piece = ((track.X[i] * track.Y[j]) - (track.X[j] * track.Y[i])) / 2;
+            area += piece;
+            loop += track.Crossing is { } c && i * track.Spacing > c.First && i * track.Spacing < c.Second ? piece : 0;
         }
+
+        area = Math.Abs(area - loop) + Math.Abs(loop); // the two loops of a figure of eight turn opposite ways
 
         double roundness = 4 * Math.PI * Math.Abs(area) / (track.Length * track.Length); // 1 is a plain circle
         double width = track.X.Max() - track.X.Min(), height = track.Y.Max() - track.Y.Min();

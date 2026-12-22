@@ -10,6 +10,8 @@ public sealed class GroundModel
     private readonly double[] _x;
     private readonly double[] _y;
     private readonly double[] _z;
+    private readonly bool[] _carried; // by the bridge, so the land below does not follow it
+    private readonly (double X, double Y)? _bridge;
 
     public GroundModel(Circuit track, TrackCurve curve)
     {
@@ -20,6 +22,13 @@ public sealed class GroundModel
         {
             var p = curve.At(i * track.Spacing);
             (_x[i], _y[i], _z[i]) = (p.X, p.Y, p.Z);
+        }
+
+        _carried = [.. Enumerable.Range(0, n).Select(i => track.OnBridge(i * track.Spacing))];
+        if (track.Bridge is { } bridge)
+        {
+            var p = curve.At(bridge.Lower);
+            _bridge = (p.X, p.Y);
         }
     }
 
@@ -54,6 +63,11 @@ public sealed class GroundModel
         double weights = 0, heights = 0, best = double.PositiveInfinity;
         for (int i = 0; i < n; i++)
         {
+            if (_carried[i])
+            {
+                continue;
+            }
+
             double dx = _x[i] - x, dy = _y[i] - y, q = (dx * dx) + (dy * dy);
             double w = 1 / ((q + 1) * (q + 1));
             weights += w;
@@ -69,7 +83,9 @@ public sealed class GroundModel
         side = ((x - _x[nearest]) * _track.NormalX[nearest]) + ((y - _y[nearest]) * _track.NormalY[nearest]) > 0 ? 1 : -1;
         double half = side > 0 ? _track.WidthRight[nearest] : _track.WidthLeft[nearest];
         roadHeight -= _track.Bank[nearest] * side * Math.Min(distance, half);
-        double shaped = Maths.Mix(roadHeight, heights / weights, Maths.SmoothStep((distance - 7) / 12));
+        // Next to a bridge the two roads are close and far apart in height, so the slope between them starts sooner.
+        double blend = _bridge is { } b ? Maths.Mix(6, 12, Maths.SmoothStep((Maths.Hypot(x - b.X, y - b.Y) - 60) / 40)) : 12;
+        double shaped = Maths.Mix(roadHeight, heights / weights, Maths.SmoothStep((distance - 7) / blend));
         double natural = Maths.SmoothStep((distance - _track.GroundFlatDistance) / _track.GroundBlendDistance);
         return natural <= 0 ? shaped : Maths.Mix(shaped, _around.Height(x, y), natural);
     }
@@ -92,10 +108,15 @@ public sealed class GroundModel
     private (double Distance, double Height) Project(double x, double y, int i)
     {
         int n = _x.Length;
-        double best = double.PositiveInfinity, height = _z[i];
+        double best = Maths.Hypot(_x[i] - x, _y[i] - y), height = _z[i];
         foreach (int a in (ReadOnlySpan<int>)[(i - 1 + n) % n, i])
         {
             int b = (a + 1) % n;
+            if (_carried[a] || _carried[b])
+            {
+                continue;
+            }
+
             double sx = _x[b] - _x[a], sy = _y[b] - _y[a];
             double t = Math.Clamp((((x - _x[a]) * sx) + ((y - _y[a]) * sy)) / ((sx * sx) + (sy * sy)), 0, 1);
             double d = Maths.Hypot(_x[a] + (sx * t) - x, _y[a] + (sy * t) - y);

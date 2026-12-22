@@ -30,6 +30,7 @@ public partial class CarModel : Node3D
     private readonly Node3D _mirrors = new() { Visible = false };
     private float _steer;
     private float _roll;
+    private int _warming;
 
     public CarModel()
     {
@@ -62,14 +63,14 @@ public partial class CarModel : Node3D
     /// <param name="timer">Lap times, for the steering wheel's screen.</param>
     public void Show(bool cockpit, in CarState state, LapTimer? timer)
     {
+        _warming = 0;
         _driver.HelmetShown = !cockpit;
         bool mirrors = cockpit && RealMirrors;
         _mirrors.Visible = mirrors;
         _mirrorView.RenderTargetUpdateMode = mirrors ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
         if (mirrors)
         {
-            // Just behind the rear wing, looking back.
-            _behind.GlobalTransform = GlobalTransform * new Transform3D(new Basis(Vector3.Up, Mathf.Pi), new Vector3(0, 1, 3));
+            LookBack();
         }
 
         if (cockpit)
@@ -77,6 +78,27 @@ public partial class CarModel : Node3D
             _screen.Set(state, timer);
             _screenView.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         }
+    }
+
+    /// <summary>
+    /// Draws the mirrors and the wheel screen for a moment while a track loads. The graphics card prepares them then,
+    /// instead of stuttering when the cockpit view opens.
+    /// </summary>
+    public void WarmUp() => _warming = 12;
+
+    public override void _Process(double delta)
+    {
+        if (_warming == 0)
+        {
+            return;
+        }
+
+        _warming--;
+        bool draw = _warming > 0;
+        _mirrors.Visible = draw && RealMirrors;
+        _mirrorView.RenderTargetUpdateMode = _mirrors.Visible ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
+        _screenView.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+        LookBack();
     }
 
     /// <summary>The car is no longer driven.</summary>
@@ -121,6 +143,10 @@ public partial class CarModel : Node3D
         _steeringWheel.Basis = turned * _rest;
         _driver.Hold(new Transform3D(turned, _steeringWheel.Position));
     }
+
+    /// <summary>The mirrors' view starts just behind the rear wing.</summary>
+    private void LookBack() =>
+        _behind.GlobalTransform = GlobalTransform * new Transform3D(new Basis(Vector3.Up, Mathf.Pi), new Vector3(0, 1, 3));
 
     private void AddScreen()
     {

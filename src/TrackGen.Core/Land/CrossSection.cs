@@ -26,6 +26,8 @@ public sealed class CrossSection
     // Land under the road and its edges sits this much lower, so it can never poke through.
     private const double Tuck = 0.5;
     private const double VergeDrop = 0.7;
+    private const double BridgeEdge = 1.7;
+    private const double BridgeEnd = 5; // the bank still has the height of the road this far beyond the bridge
 
     private readonly Circuit _track;
     private readonly TrackCurve _curve;
@@ -53,6 +55,11 @@ public sealed class CrossSection
         var s = Side(side);
         double kerb = _curve.Read(s.Kerb, distance), runoff = _curve.Read(s.Runoff, distance);
         bool tarmac = _curve.Read(s.Tarmac, distance) > 0.5;
+        if (_track.OnBridge(distance, BridgeEnd))
+        {
+            return (0, 0, BridgeEdge, true);
+        }
+
         double from = kerb + (tarmac ? 0 : TrackSide.GravelGap);
         return (kerb < 0.15 ? 0 : kerb, from, runoff > 0.3 ? from + runoff : from, tarmac);
     }
@@ -88,6 +95,11 @@ public sealed class CrossSection
     /// <param name="past">Metres beyond the road edge.</param>
     public double HeightBeyond(in TrackPoint p, double distance, int side, double past)
     {
+        if (_track.OnBridge(distance, BridgeEnd))
+        {
+            return p.HeightAcross(side * ((side > 0 ? p.WidthRight : p.WidthLeft) + past));
+        }
+
         var (plane, land) = Around(p, side, past);
         double open = land - TuckDepth(past, Math.Max(VergeWidth, _curve.Read(side > 0 ? _wantRight : _wantLeft, distance)));
         double reach = Reach(distance, side);
@@ -100,6 +112,11 @@ public sealed class CrossSection
     /// </summary>
     internal double DrawnHeight(in TrackPoint p, double distance, int side, double past, double reach)
     {
+        if (_track.OnBridge(distance, BridgeEnd))
+        {
+            return p.HeightAcross(side * ((side > 0 ? p.WidthRight : p.WidthLeft) + past));
+        }
+
         var (plane, land) = Around(p, side, past);
         return Blend(plane, land, past, Outer(p, distance, side, past, reach)) + KerbRise(distance, side, past);
     }
@@ -157,8 +174,21 @@ public sealed class CrossSection
             wanted[i] = VergeWidth + Math.Max(
                 side.Kerb[i] + (side.Runoff[i] > 0 ? side.Runoff[i] + TrackSide.GravelGap : 0),
                 lane > 0 ? Math.Max(0, lane + PitLane.HalfWidth - half) : 0);
+            if (_track.Bridge is { } bridge)
+            {
+                // Nothing but the deck itself beside a road on a bridge, and little on the bank that leads up to it.
+                double gone = Math.Abs((i * _track.Spacing) - bridge.Upper) - _track.Crossing!.HalfSpan - BridgeEnd - 1;
+                double most = gone < 0 ? BridgeEdge : BridgeEdge + (gone * 1.2);
+                wanted[i] = Math.Min(wanted[i], Math.Max(6, most));
+                reach[i] = most;
+            }
+            else
+            {
+                reach[i] = double.PositiveInfinity;
+            }
+
             double bend = _curve.TightestBend(i * _track.Spacing, sign);
-            reach[i] = bend > 0 ? Math.Clamp((0.85 / bend) - half, 0.2, wanted[i]) : wanted[i]; // never fold inside a hairpin
+            reach[i] = Math.Min(reach[i], bend > 0 ? Math.Clamp((0.85 / bend) - half, 0.2, wanted[i]) : wanted[i]); // never fold inside a hairpin
         }
 
         // Take the smallest nearby, so blending between samples never reaches too far.

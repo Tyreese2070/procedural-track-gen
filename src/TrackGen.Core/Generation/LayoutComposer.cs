@@ -57,18 +57,26 @@ internal static class LayoutComposer
         }
 
         Add(Draw(CornerLibrary.FirstOdds(fast)));
-        while (count < w.Corners - 1)
+        CornerModule? special = w.Feature switch
         {
-            Add(Draw(CornerLibrary.MiddleOdds(fast)));
+            TrackFeature.BankedCorner => CornerModule.Banked,
+            TrackFeature.Corkscrew => CornerModule.Corkscrew,
+            TrackFeature.LongCorner => CornerModule.LongCorner,
+            _ => null,
+        };
+        int specialPlace = special is null ? -1 : r.Int(2, 4);
+        while (count < w.Corners - 1 || names.Count < specialPlace)
+        {
+            Add(special is { } module && names.Count == specialPlace - 1 ? module : Draw(CornerLibrary.MiddleOdds(fast)));
         }
 
-        Add(Draw(CornerLibrary.LastOdds(fast)));
+        Add(w.Feature == TrackFeature.OpeningCorner ? CornerModule.Opening : Draw(CornerLibrary.LastOdds(fast)));
         if (Math.Abs(count - w.Corners) > 1)
         {
             return null;
         }
 
-        int[]? signs = ChooseDirections(r, modules);
+        int[]? signs = ChooseDirections(r, modules, w.Feature == TrackFeature.Crossover);
         if (signs is null)
         {
             return null;
@@ -163,9 +171,12 @@ internal static class LayoutComposer
         return elements;
     }
 
-    /// <summary>Picks left or right per module so the lap turns through about one full circle.</summary>
-    private static int[]? ChooseDirections(SeededRandom r, List<List<LayoutElement>> modules)
+    /// <summary>
+    /// Picks left or right per module so the lap turns through about one full circle, or not at all for a figure of eight.
+    /// </summary>
+    private static int[]? ChooseDirections(SeededRandom r, List<List<LayoutElement>> modules, bool figureOfEight)
     {
+        double wanted = figureOfEight ? 0 : 2 * Math.PI, odds = figureOfEight ? 0.5 : 0.66;
         double[] net = [.. modules.Select(m => m.Aggregate(0.0, (sum, e) => sum + e.Angle))];
         for (int attempt = 0; attempt < 30; attempt++)
         {
@@ -173,11 +184,11 @@ internal static class LayoutComposer
             double total = 0;
             for (int j = 0; j < net.Length; j++)
             {
-                signs[j] = j == 0 || r.Next() < 0.66 ? 1 : -1;
+                signs[j] = j == 0 || r.Next() < odds ? 1 : -1;
                 total += signs[j] * net[j];
             }
 
-            if (Math.Abs(total - (2 * Math.PI)) < 45 * Maths.Degree)
+            if (Math.Abs(total - wanted) < 45 * Maths.Degree)
             {
                 return signs;
             }

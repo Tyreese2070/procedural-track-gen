@@ -266,7 +266,7 @@ public class EditingTests(ITestOutputHelper output)
         static void Refused(MapPoint[] line, string about) =>
             Assert.Contains(about, Assert.Throws<ArgumentException>(() => SketchCleaner.Clean(line, new TrackWeights(), "s", Cancel)).Message);
         Refused(Ring(100, a => new MapPoint(Math.Cos(a), Math.Sin(a))), "too short");
-        Refused(Ring(600, a => new MapPoint(Math.Sin(a), Math.Sin(2 * a) * 0.6)), "cross");
+        Refused(Ring(600, a => new MapPoint(Math.Sin(a), Math.Sin(3 * a) * 0.6)), "cross");
         Refused([new(0, 0), new(1000, 0), new(2000, 50)], "near where you started");
         var oval = SketchCleaner.Clean(Ring(500, a => new MapPoint(Math.Cos(a) * 1.6, Math.Sin(a))), new TrackWeights(), "s", Cancel);
         Assert.Null(DesignShape.Create(oval).Problem);

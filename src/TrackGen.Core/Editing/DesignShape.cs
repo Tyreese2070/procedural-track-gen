@@ -29,6 +29,8 @@ public sealed class DesignShape
     private DesignShape(double[] x, double[] y, double[] curvature, double length, CornerSpan[] corners)
     {
         (X, Y, Curvature, Length, Corners) = (x, y, curvature, length, corners);
+        IsFigureOfEight = Crossing.IsFigureOfEight(corners.Sum(c => c.Turn));
+        Crossing = IsFigureOfEight ? Crossing.Find(x, y, length / x.Length) : null;
         Problem = FindProblem();
     }
 
@@ -40,9 +42,14 @@ public sealed class DesignShape
 
     public double Length { get; }
 
+    private bool IsFigureOfEight { get; }
+
     public double Spacing => Length / X.Length;
 
     public IReadOnlyList<CornerSpan> Corners { get; }
+
+    /// <summary>Where a figure of eight passes over itself.</summary>
+    internal Crossing? Crossing { get; }
 
     /// <summary>Why this cannot be built, or null when it can.</summary>
     public string? Problem { get; }
@@ -163,6 +170,11 @@ public sealed class DesignShape
         {
             for (int j = i + skip; j < n && n - (j - i) >= skip; j += Step)
             {
+                if (Crossing is not null && Crossing.Excuses(i * Spacing, j * Spacing))
+                {
+                    continue;
+                }
+
                 double dx = X[i] - X[j], dy = Y[i] - Y[j];
                 best = Math.Min(best, (dx * dx) + (dy * dy));
             }
@@ -188,6 +200,19 @@ public sealed class DesignShape
             if (c.Radius < 11 && Math.Abs(c.Turn) > 5 * Maths.Degree)
             {
                 return $"{(c.Number is int n ? $"Corner {n}" : "A bend")} would be too tight to drive.";
+            }
+        }
+
+        if (IsFigureOfEight)
+        {
+            if (Crossing is null)
+            {
+                return "The track may only cross itself once.";
+            }
+
+            if (Crossing.Problem(Curvature, Spacing, Corners[0].Start, Crossing.TightestByHand) is { } problem)
+            {
+                return problem;
             }
         }
 

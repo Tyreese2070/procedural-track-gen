@@ -1,6 +1,8 @@
 using Godot;
 using TrackGen.Core.Haptics;
+using TrackGen.Core.Judging;
 using TrackGen.Core.Meshing;
+using TrackGen.Core.Sound;
 using TrackGen.Core.Vehicle;
 
 namespace TrackGen.Game;
@@ -70,6 +72,9 @@ public partial class DriveMode : Node3D
 
     public LapTimer? Timer { get; private set; }
 
+    /// <summary>Writes down every lap, when there is one.</summary>
+    public LapRecorder? Recorder { get; set; }
+
     /// <summary>True while the pit lane speed limiter is on.</summary>
     public bool Limiter => _car?.Limiter ?? false;
 
@@ -92,9 +97,32 @@ public partial class DriveMode : Node3D
         _camera.MakeCurrent();
     }
 
+    /// <summary>
+    /// Drives a few seconds that nobody sees. Code is slow the first time it runs, so this is done while a track loads.
+    /// </summary>
+    public static void WarmUp(TrackModel model)
+    {
+        var car = new Car(new TrackSurface(model));
+        var driver = new AutoDriver(model.Track, model.Curve);
+        var (haptics, synth, timer) = (new CarHaptics(), new HapticSynth(), new LapTimer(model.Track.Length, model.Track.StartLine));
+        car.Place(model.Curve, model.Track.StartLine);
+        for (int i = 0; i < 400; i++)
+        {
+            car.Step(driver.Drive(car));
+            timer.Update(car.Distance, false, Car.StepTime);
+            synth.Set(haptics.Update(car, Car.StepTime), 0);
+        }
+
+        var sound = new CarSound();
+        sound.Set(SoundInput.From(car, 1, 1), 0);
+        sound.Render(new float[4096], new float[4096]);
+        _ = Pose(car.State, car.State, 0.5);
+    }
+
     public void End()
     {
         Active = false;
+        Recorder?.GiveUp();
         QuietController();
         _body.Rest();
     }
@@ -132,6 +160,7 @@ public partial class DriveMode : Node3D
                 _car.Step(Automatic ? _auto!.Drive(_car) : input);
                 OffTrack = _car.Wheels.All(w => !w.OnRoad);
                 Timer.Update(_car.Distance, OffTrack, Car.StepTime);
+                Recorder?.Step(_car, Timer, OffTrack);
             }
         }
 
@@ -205,6 +234,7 @@ public partial class DriveMode : Node3D
 
     private void Put(double distance)
     {
+        Recorder?.GiveUp();
         _car!.Place(_model!.Curve, distance);
         Timer!.CarMoved();
         _before = _car.State;

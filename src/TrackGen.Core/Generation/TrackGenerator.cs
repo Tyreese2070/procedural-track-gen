@@ -33,10 +33,11 @@ public static class TrackGenerator
     internal static Circuit? GenerateWithPlanningCar(string seed, TrackWeights weights, CancellationToken cancel)
     {
         weights = weights.Clamped();
+        var decided = weights.Decided(seed);
         int corners = weights.Corners, comfortable = Maths.Round(weights.Length * 2.8);
         for (int attempt = 0; attempt < 12; attempt++)
         {
-            var track = GenerateOnce(seed, weights with { Corners = corners }, cancel);
+            var track = GenerateOnce(seed, decided with { Corners = corners }, cancel);
             if (track is not null)
             {
                 track.Weights = weights;
@@ -56,7 +57,7 @@ public static class TrackGenerator
     }
 
     internal static SeededRandom LayoutRandom(string seed, TrackWeights w) =>
-        new(string.Create(CultureInfo.InvariantCulture, $"layout:{seed}:{w.Length}:{w.Corners}:{w.Speed}:{w.Straights}"));
+        new(string.Create(CultureInfo.InvariantCulture, $"layout:{seed}:{w.Length}:{w.Corners}:{w.Speed}:{w.Straights}{(w.Feature == TrackFeature.None ? "" : $":{w.Feature}")}"));
 
     internal static List<Circuit> CollectCandidates(SeededRandom random, TrackWeights w, CancellationToken cancel)
     {

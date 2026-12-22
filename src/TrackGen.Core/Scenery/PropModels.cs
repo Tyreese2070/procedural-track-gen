@@ -24,6 +24,9 @@ public enum Finish
 
     /// <summary>Rows of windows, in a style chosen by the object's variant.</summary>
     Facade,
+
+    /// <summary>Roof tiles, in rows across the slope.</summary>
+    Tiles,
 }
 
 /// <summary>The shape of each kind of object, built from simple parts.</summary>
@@ -44,6 +47,7 @@ public static class PropModels
     private static readonly (double R, double G, double B) _grey = (0.25, 0.26, 0.27);
     private static readonly (double R, double G, double B) _dark = (0.035, 0.037, 0.04);
     private static readonly (double R, double G, double B) _orange = (0.75, 0.17, 0.02);
+    private static readonly (double R, double G, double B) _brick = (0.27, 0.09, 0.05);
     private static readonly (double R, double G, double B) _concrete = (0.36, 0.35, 0.33);
 
     /// <summary>The solid part of a model. Colours are linear, not sRGB.</summary>
@@ -128,6 +132,21 @@ public static class PropModels
                 break;
             case PropKind.Building:
                 s.Box(-0.5, 0.5, 0, 1, 0, 1, _concrete, Finish.Facade);
+                break;
+            case PropKind.BuildingRound:
+                s.Drum(28, Finish.Facade);
+                break;
+            case PropKind.BuildingRoof:
+                s.Hip(0.5, _brick, Finish.Tiles);
+                break;
+            case PropKind.RoofUnit:
+                s.Box(-1.6, 1.6, 0, 2, 0.3, 1.7, _grey, Finish.Cladding);
+                s.Box(-1.5, 1.5, 0.1, 1.9, 0, 0.3, _dark, Finish.Paint);
+                foreach (double x in (double[])[-0.8, 0.8])
+                {
+                    s.Box(x - 0.6, x + 0.6, 0.4, 1.6, 1.7, 1.95, _dark, Finish.Metal);
+                }
+
                 break;
             case PropKind.Hospitality:
                 s.Box(-7, 7, 0, 9, -2, 3.1, _white, Finish.Team);
@@ -269,6 +288,29 @@ public static class PropModels
                 (double, double, double) Rim(int k) => (x + (radius * Math.Cos(k * Math.Tau / Parts)), y, z + (radius * Math.Sin(k * Math.Tau / Parts)));
                 Quad([(x, y, z), Rim(i), Rim(i + 1), Rim(i + 2)], (0, -1, 0), [(0, 0), (0, 0), (0, 0), (0, 0)], colour, finish);
             }
+        }
+
+        /// <summary>An upright drum, 1 metre across and high. U runs from 0 to 1 round its wall.</summary>
+        public void Drum(int parts, Finish finish)
+        {
+            for (int i = 0; i < parts; i++)
+            {
+                (double X, double Y) Rim(double k) => (0.5 * Math.Sin(k * Math.Tau / parts), 0.5 - (0.5 * Math.Cos(k * Math.Tau / parts)));
+                var (a, b, n) = (Rim(i), Rim(i + 1), Rim(i + 0.5));
+                double u0 = i / (double)parts, u1 = (i + 1) / (double)parts;
+                Quad([(a.X, a.Y, 0), (b.X, b.Y, 0), (b.X, b.Y, 1), (a.X, a.Y, 1)], (n.X * 2, (n.Y - 0.5) * 2, 0), [(u0, 0), (u1, 0), (u1, 1), (u0, 1)], _concrete, finish, 1);
+                Quad([(0, 0.5, 1), (a.X, a.Y, 1), (b.X, b.Y, 1), (0, 0.5, 1)], (0, 0, 1), [(0, 0.5), (a.X, a.Y), (b.X, b.Y), (0, 0.5)], _concrete, finish, 1);
+            }
+        }
+
+        /// <summary>A roof with four slopes that meet in a ridge from left to right, 1 metre each way.</summary>
+        public void Hip(double ridge, (double, double, double) colour, Finish finish)
+        {
+            double r = ridge / 2, slope = Math.Sqrt(1.25), end = Math.Sqrt(1 + ((0.5 - r) * (0.5 - r)));
+            Quad([(-0.5, 0, 0), (0.5, 0, 0), (r, 0.5, 1), (-r, 0.5, 1)], (0, -1 / slope, 0.5 / slope), [(-0.5, 0), (0.5, 0), (r, 1), (-r, 1)], colour, finish);
+            Quad([(-0.5, 1, 0), (0.5, 1, 0), (r, 0.5, 1), (-r, 0.5, 1)], (0, 1 / slope, 0.5 / slope), [(-0.5, 0), (0.5, 0), (r, 1), (-r, 1)], colour, finish);
+            Quad([(-0.5, 0, 0), (-0.5, 1, 0), (-r, 0.5, 1), (-r, 0.5, 1)], (-1 / end, 0, (0.5 - r) / end), [(-0.5, 0), (0.5, 0), (0, 1), (0, 1)], colour, finish);
+            Quad([(0.5, 0, 0), (0.5, 1, 0), (r, 0.5, 1), (r, 0.5, 1)], (1 / end, 0, (0.5 - r) / end), [(-0.5, 0), (0.5, 0), (0, 1), (0, 1)], colour, finish);
         }
 
         public void Card(double x0, double x1, double y, double z0, double z1, int row) =>

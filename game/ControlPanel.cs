@@ -2,6 +2,7 @@ using System.Globalization;
 using Godot;
 using TrackGen.Core.Generation;
 using TrackGen.Core.Land;
+using TrackGen.Core.Sound;
 using TrackGen.Core.Storage;
 using TrackGen.Core.Track;
 
@@ -11,6 +12,7 @@ namespace TrackGen.Game;
 public partial class ControlPanel : PanelContainer
 {
     private readonly VBoxContainer _rows = new();
+    private readonly ScrollContainer _scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     private readonly LineEdit _seed = new() { PlaceholderText = "Seed", MaxLength = 40, SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly ProgressBar _busy = new() { Indeterminate = true, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 6) };
     private readonly Label _title = Ui.Text("", 18);
@@ -22,7 +24,9 @@ public partial class ControlPanel : PanelContainer
     private readonly HSlider _speed;
     private readonly HSlider _straights;
     private readonly HSlider _elevation;
+    private readonly OptionButton _feature;
     private OptionButton? _terrain;
+    private OptionButton? _voice;
     private readonly Button _spa;
     private readonly Button _save;
     private readonly Button _edit;
@@ -34,7 +38,13 @@ public partial class ControlPanel : PanelContainer
         AddThemeStyleboxOverride("panel", Ui.PanelStyle());
         CustomMinimumSize = new Vector2(310, 0);
         _rows.AddThemeConstantOverride("separation", 6);
-        AddChild(_rows);
+        // Small windows cannot show everything, so there it scrolls.
+        var inner = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        inner.AddThemeConstantOverride("margin_right", 12);
+        inner.AddChild(_rows);
+        _scroll.AddChild(inner);
+        _rows.MinimumSizeChanged += FitWindow;
+        AddChild(_scroll);
         AddChild(_wait);
         _wait.Timeout += () => Changed?.Invoke();
 
@@ -45,6 +55,10 @@ public partial class ControlPanel : PanelContainer
         _speed = AddSlider("Corner speed", 0, 100, 5, w.Speed, v => v < 35 ? "Technical" : v > 65 ? "Fast" : "Mixed");
         _straights = AddSlider("Straights", 0, 100, 5, w.Straights, v => v < 35 ? "Short" : v > 65 ? "Long" : "Medium");
         _elevation = AddSlider("Elevation", 0, 100, 5, w.Elevation, v => v == 0 ? "Flat" : v < 35 ? "Gentle" : v > 65 ? "Hilly" : "Rolling");
+        var feature = Ui.Choice("Special feature", TrackFeature.None, _ => Changed?.Invoke(), Describe);
+        feature.TooltipText = "Something special that some real circuits are known for";
+        _feature = feature.GetChildren().OfType<OptionButton>().Single();
+        _rows.AddChild(feature);
         _spa = Ui.Button("Show real Spa", () => SpaPressed?.Invoke());
         _save = Ui.Button("Save track", () => SavePressed?.Invoke());
         _edit = Ui.Button("Edit track", () => EditPressed?.Invoke());
@@ -62,6 +76,8 @@ public partial class ControlPanel : PanelContainer
     public event Action? DrivePressed;
 
     public event Action? EditPressed;
+
+    public event Action? TestPressed;
 
     public event Action? LastEditPressed;
 
@@ -87,18 +103,33 @@ public partial class ControlPanel : PanelContainer
 
     public event Action<double>? LoudnessChanged;
 
+    public event Action<EngineVoice>? VoiceChanged;
+
     public string Seed
     {
         get => _seed.Text.Trim();
         set => _seed.Text = value;
     }
 
-    public TrackWeights Weights => new(Math.Round(_length.Value, 1), (int)_corners.Value, _speed.Value, _straights.Value, _elevation.Value);
+    public TrackWeights Weights => new(Math.Round(_length.Value, 1), (int)_corners.Value, _speed.Value, _straights.Value, _elevation.Value, Feature);
+
+    public TrackFeature Feature
+    {
+        get => (TrackFeature)_feature.Selected;
+        set => _feature.Selected = (int)value;
+    }
 
     /// <summary>Shows another choice without announcing a change.</summary>
     public Terrain Terrain
     {
         set => _terrain?.Selected = (int)value;
+    }
+
+    /// <summary>Shows another choice without announcing a change.</summary>
+    public EngineVoice Voice
+    {
+        get => (EngineVoice)(_voice?.Selected ?? 0);
+        set => _voice?.Selected = (int)value;
     }
 
     /// <summary>There is an automatically saved edit to go back to.</summary>
@@ -107,9 +138,15 @@ public partial class ControlPanel : PanelContainer
         set => _last.Visible = value;
     }
 
+    public override void _Ready()
+    {
+        GetViewport().SizeChanged += FitWindow;
+        FitWindow();
+    }
+
     public void SetBusy(bool busy) => _busy.Modulate = busy ? Colors.White : Colors.Transparent;
 
-    public void Build(Quality quality, TimeOfDay time, Terrain terrain, bool hasSpa, bool rumble, bool triggers, double loudness)
+    public void Build(Quality quality, TimeOfDay time, Terrain terrain, bool hasSpa, bool rumble, bool triggers, double loudness, EngineVoice voice)
     {
         var seedRow = new HBoxContainer();
         seedRow.AddChild(Ui.Text("Seed"));
@@ -140,6 +177,9 @@ public partial class ControlPanel : PanelContainer
         drive.AddThemeStyleboxOverride("hover", Ui.ButtonStyle("359159"));
         drive.AddThemeStyleboxOverride("pressed", Ui.ButtonStyle("23633c"));
         _rows.AddChild(Ui.Pair(drive, _edit));
+        var test = Ui.Button("Track test", () => TestPressed?.Invoke());
+        test.TooltipText = "Drive and rate a fixed set of tracks, to help improve the generator";
+        _rows.AddChild(test);
         _rows.AddChild(_busy);
 
         _title.AutowrapMode = _note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -155,6 +195,9 @@ public partial class ControlPanel : PanelContainer
         _rows.AddChild(Ui.Choice("Time of day", time, t => TimeChanged?.Invoke(t)));
         _rows.AddChild(Ui.Choice("Graphics", quality, q => QualityChanged?.Invoke(q)));
         _rows.AddChild(Ui.Slider("Sound", loudness, 0, 1, 0.05, v => LoudnessChanged?.Invoke(v)));
+        var engine = Ui.Choice("Engine sound", voice, v => VoiceChanged?.Invoke(v));
+        _voice = engine.GetChildren().OfType<OptionButton>().Single();
+        _rows.AddChild(engine);
         _rows.AddChild(Ui.Pair(
             Ui.Check("Racing line", true, on => LineToggled?.Invoke(on)),
             Ui.Check("Corner numbers", true, on => NumbersToggled?.Invoke(on))));
@@ -175,6 +218,11 @@ public partial class ControlPanel : PanelContainer
             Likely overtaking spots: {t.OvertakingSpots}
             {t.HeightChange:F0} m high to low, slopes up to {Math.Max(t.SteepestClimb, -t.SteepestDrop) * 100:F0}%
             """);
+        if (t.Weights is { Feature: not TrackFeature.None } w)
+        {
+            _facts.Text += $"\nSpecial feature: {Describe(w.Feature).ToLowerInvariant()}";
+        }
+
         ShowNote(t.RelaxedCorners is int aimed ? $"{t.Weights?.Corners} corners did not fit, so it aimed for {aimed}." : "");
         _save.Disabled = !TrackFile.CanSave(t);
         _edit.Disabled = _save.Disabled;
@@ -191,6 +239,7 @@ public partial class ControlPanel : PanelContainer
         }
 
         Seed = t.Seed;
+        Feature = w.Feature;
         foreach (var (slider, value) in new[] { (_length, w.Length), (_corners, w.Corners), (_speed, w.Speed), (_straights, w.Straights), (_elevation, w.Elevation) })
         {
             slider.SetValueNoSignal(value);
@@ -202,8 +251,29 @@ public partial class ControlPanel : PanelContainer
     {
         _note.Text = text;
         _note.Visible = text.Length > 0;
+        FitWindow();
+    }
+
+    private void FitWindow()
+    {
+        if (!IsInsideTree())
+        {
+            return;
+        }
+
+        const float Around = 60; // margins and the panel's own border
+        _scroll.CustomMinimumSize = new Vector2(0, Math.Min(_rows.GetCombinedMinimumSize().Y, GetViewportRect().Size.Y - Around));
         ResetSize();
     }
+
+    internal static string Describe(TrackFeature feature) => feature switch
+    {
+        TrackFeature.Crossover => "Bridge crossover",
+        TrackFeature.BankedCorner => "Banked corner",
+        TrackFeature.LongCorner => "Long corner",
+        TrackFeature.OpeningCorner => "Opening last corner",
+        _ => $"{feature}",
+    };
 
     private HSlider AddSlider(string name, double min, double max, double step, double value, Func<double, string> describe)
     {

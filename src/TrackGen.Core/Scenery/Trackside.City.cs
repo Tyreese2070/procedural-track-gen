@@ -36,8 +36,8 @@ public sealed partial class Trackside
                 {
                     double x = (i * CityBlock) + StreetHalf + (lot * ((k % 2) + 0.5)), y = (j * CityBlock) + StreetHalf + (lot * ((k / 2) + 0.5));
                     double wide = lot * Maths.Mix(0.68, 0.9, dice.Next()), deep = lot * Maths.Mix(0.68, 0.9, dice.Next());
-                    double height = 3.4 * Math.Round(Maths.Mix(3, 9, dice.Next()) + (tall * 26 * dice.Next() * dice.Next()));
-                    int style = (int)(dice.Next() * 12);
+                    double height = BuildingParts.Floor * Math.Round(Maths.Mix(3, 9, dice.Next()) + (tall * 26 * dice.Next() * dice.Next()));
+                    int style = (int)(dice.Next() * BuildingParts.Styles);
                     if (centre < 0.6 || dice.Next() < 0.08)
                     {
                         continue;
@@ -49,7 +49,8 @@ public sealed partial class Trackside
                     block = block with { Z = low - 0.5, ScaleZ = height };
                     if (away > Near || (away > 45 && _plot.Fits(block with { Z = low + 6 }, 16, 7)))
                     {
-                        Place(block);
+                        _plot.Take(block);
+                        _props.AddRange(BuildingParts.Create(block, height, style, away < 330, ref dice));
                     }
                 }
             }

@@ -48,16 +48,19 @@ public class SoundTests(ITestOutputHelper output)
         Assert.True(off > 0.45);
     }
 
-    [Fact]
-    public void NeverClipsAndFallsSilent()
+    [Theory]
+    [InlineData(EngineVoice.Balanced)]
+    [InlineData(EngineVoice.Deep)]
+    [InlineData(EngineVoice.Raw)]
+    public void NeverClipsAndFallsSilent(EngineVoice voice)
     {
-        var sound = new CarSound();
+        var sound = new CarSound { Voice = voice };
         var samples = new float[CarSound.Rate];
         sound.Set(new SoundInput(12000, 1, 1, 3, 90, 1, 1), 1);
-        sound.Render(samples);
+        sound.Render(samples, new float[samples.Length]);
         Assert.All(samples, v => Assert.InRange(v, -1f, 1f));
         sound.Set(default, 0);
-        sound.Render(samples);
+        sound.Render(samples, new float[samples.Length]);
         Assert.InRange(Loudness(samples[^4800..]), 0, 0.0001);
     }
 
@@ -70,35 +73,41 @@ public class SoundTests(ITestOutputHelper output)
         var car = new Car(new TrackSurface(model));
         var driver = new AutoDriver(model.Track, model.Curve);
         car.Place(model.Curve, model.Track.StartLine);
-        var sound = new CarSound();
+        var sound = new CarSound { Voice = Enum.Parse<EngineVoice>(Environment.GetEnvironmentVariable("SOUND_VOICE") ?? "Balanced") };
         const int Step = CarSound.Rate / 240;
+        var clock = new System.Diagnostics.Stopwatch();
         var all = new float[240 * 40 * Step];
+        var other = new float[all.Length];
         for (int i = 0; i < 240 * 40; i++)
         {
             car.Step(driver.Drive(car));
             sound.Set(SoundInput.From(car, 1, 1), 1);
-            sound.Render(all.AsSpan(i * Step, Step));
+            clock.Start();
+            sound.Render(all.AsSpan(i * Step, Step), other.AsSpan(i * Step, Step));
+            clock.Stop();
         }
 
+        output.WriteLine($"Making 40 s of sound took {clock.Elapsed.TotalSeconds:F2} s");
         Assert.InRange(Loudness(all), 0.03, 0.5);
         if (Environment.GetEnvironmentVariable("SOUND_FILE") is { Length: > 0 } path)
         {
             using var file = new BinaryWriter(File.Create(path));
             file.Write("RIFF"u8);
-            file.Write(36 + (all.Length * 2));
+            file.Write(36 + (all.Length * 4));
             file.Write("WAVEfmt "u8);
             file.Write(16);
             file.Write((short)1);
-            file.Write((short)1);
-            file.Write(CarSound.Rate);
-            file.Write(CarSound.Rate * 2);
             file.Write((short)2);
+            file.Write(CarSound.Rate);
+            file.Write(CarSound.Rate * 4);
+            file.Write((short)4);
             file.Write((short)16);
             file.Write("data"u8);
-            file.Write(all.Length * 2);
-            foreach (float v in all)
+            file.Write(all.Length * 4);
+            for (int i = 0; i < all.Length; i++)
             {
-                file.Write((short)(v * 32000));
+                file.Write((short)(all[i] * 32000));
+                file.Write((short)(other[i] * 32000));
             }
         }
     }
@@ -107,9 +116,9 @@ public class SoundTests(ITestOutputHelper output)
     {
         var sound = new CarSound();
         sound.Set(input, 1);
-        sound.Render(new float[CarSound.Rate]); // let it settle
+        sound.Render(new float[CarSound.Rate], new float[CarSound.Rate]); // let it settle
         var samples = new float[(int)(seconds * CarSound.Rate)];
-        sound.Render(samples);
+        sound.Render(samples, new float[samples.Length]);
         return samples;
     }
 

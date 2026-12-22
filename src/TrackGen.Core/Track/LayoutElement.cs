@@ -23,6 +23,10 @@ public enum CornerModule
     Compression,
     Combo,
     Stadium,
+    Banked,
+    Corkscrew,
+    LongCorner,
+    Opening,
 }
 
 /// <summary>One building block of a lap. A layout is an ordered, closed list of these.</summary>

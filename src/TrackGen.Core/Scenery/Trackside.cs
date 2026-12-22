@@ -62,7 +62,7 @@ public sealed partial class Trackside
             step();
         }
 
-        foreach (var prop in all._props.Where(p => p.Kind != PropKind.Building))
+        foreach (var prop in all._props.Where(p => !p.IsCity))
         {
             all.KeepTreesOff(prop);
         }
@@ -75,6 +75,10 @@ public sealed partial class Trackside
     private bool HasWall(double s, int side) => Wall(s, side) < TrackSide.NoWall / 2;
 
     private bool BesidePits(double s, int side) => _track.Pit is { } pit && pit.Side == side && Within(s, pit.Start - 20, pit.End + 20);
+
+    /// <summary>True on either road close to where the lap passes over itself.</summary>
+    private bool BesideBridge(double s, double beyond) => _track.Bridge is { } b
+        && (Within(s, b.Upper - _track.Crossing!.HalfSpan - beyond, b.Upper + _track.Crossing.HalfSpan + beyond) || Within(s, b.Lower - 22 - beyond, b.Lower + 22 + beyond));
 
     private bool Within(double s, double from, double to)
     {
@@ -135,9 +139,12 @@ public sealed partial class Trackside
             }
         }
 
-        if (longest > 300)
+        // Never where the lap itself crosses overhead.
+        double[] parts = [0.45, 0.3, 0.6, 0.2, 0.75];
+        double place = parts.Select(f => from + (longest * f)).FirstOrDefault(s => !BesideBridge(s, 45), -1);
+        if (longest > 300 && place >= 0)
         {
-            AddCrossing(from + (longest * 0.45), variant: 3);
+            AddCrossing(place, variant: 3);
         }
     }
 
@@ -193,7 +200,7 @@ public sealed partial class Trackside
 
     private bool TryStand(double s, int side, int size)
     {
-        if (BesidePits(s, side) || !HasWall(s, side))
+        if (BesidePits(s, side) || BesideBridge(s, 25) || !HasWall(s, side))
         {
             return false;
         }
@@ -252,7 +259,7 @@ public sealed partial class Trackside
         }
 
         var used = new List<double>();
-        foreach (var (s, preferred) in spots.Where(p => HasWall(p.S, p.Side)))
+        foreach (var (s, preferred) in spots.Where(p => HasWall(p.S, p.Side) && !BesideBridge(p.S, 12)))
         {
             if (used.Exists(u => Within(s, u - 110, u + 110)))
             {
@@ -290,7 +297,7 @@ public sealed partial class Trackside
             {
                 double s = corner.Start - 150 + (i * 50), offset = Wall(s, side) + 1.05;
                 bool turning = _track.Corners.Any(c => c != corner && Within(s, c.Start, c.End));
-                if (!turning && !BesidePits(s, side) && HasWall(s, side))
+                if (!turning && !BesideBridge(s, 4) && !BesidePits(s, side) && HasWall(s, side))
                 {
                     _props.Add(Oncoming(PropKind.BrakeBoard, s, side * offset, Foot(s, side, offset), i));
                 }
@@ -319,7 +326,7 @@ public sealed partial class Trackside
 
         void TryBoard(double s, int side, int advert)
         {
-            if (BesidePits(s, side) || !HasWall(s - Half, side) || !HasWall(s + Half, side))
+            if (BesideBridge(s, 6) || BesidePits(s, side) || !HasWall(s - Half, side) || !HasWall(s + Half, side))
             {
                 return;
             }

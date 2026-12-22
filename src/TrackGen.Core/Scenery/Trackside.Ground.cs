@@ -23,7 +23,7 @@ public sealed partial class Trackside
         }
 
         int side = pit.Side;
-        double begin = pit.Start + PitLane.Ramp + 10, end = pit.End - PitLane.Ramp - 10;
+        double begin = pit.From + 10, end = pit.To - 10;
         double Front(double s) => Wall(s, side);
         bool Open(double s, double offset)
         {
@@ -133,6 +133,15 @@ public sealed partial class Trackside
         foreach (var c in _track.Corners.Where(c => c.ApproachSpeed > 48))
         {
             Fence(c.Start - 30, c.End + 60, -Math.Sign(c.Angle));
+        }
+
+        if (_track.Bridge is { } bridge)
+        {
+            double half = _track.Crossing!.HalfSpan + 12;
+            Fence(bridge.Upper - half, bridge.Upper + half, 1);
+            Fence(bridge.Upper - half, bridge.Upper + half, -1);
+            var p = _curve.At(bridge.Lower);
+            _clear.Add((p.X, p.Y, half));
         }
 
         if (_track.Pit is { } pit)

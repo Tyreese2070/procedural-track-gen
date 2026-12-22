@@ -63,7 +63,7 @@ public class TerrainTests(ITestOutputHelper output)
         for (int seed = 1; seed <= 12; seed++)
         {
             var model = Build($"{seed}", Terrain.City);
-            var buildings = model.Trackside.Props.Where(p => p.Kind == PropKind.Building).ToList();
+            var buildings = model.Trackside.Props.Where(p => p.IsCity).ToList();
             Assert.True(buildings.Count > 100, $"Seed {seed}: {buildings.Count}");
             double closest = double.PositiveInfinity;
             foreach (var b in buildings)

@@ -3,6 +3,7 @@ using Godot;
 using TrackGen.Core.Generation;
 using TrackGen.Core.Land;
 using TrackGen.Core.Meshing;
+using TrackGen.Core.Sound;
 using TrackGen.Core.Storage;
 using TrackGen.Core.Track;
 
@@ -39,6 +40,7 @@ public partial class Main : Node3D
     private readonly ConfigFile _settings = new();
     private CancellationTokenSource _work = new();
     private bool _spa;
+    private bool _warm;
     private Terrain _terrain;
 
     public Main()
@@ -79,6 +81,7 @@ public partial class Main : Node3D
         SetQuality(quality);
 
         _panel.Seed = args.GetValueOrDefault("seed", "1");
+        _panel.Feature = Enum.Parse<TrackGen.Core.Generation.TrackFeature>(args.GetValueOrDefault("feature", "None"), ignoreCase: true);
         Start(spa: args.ContainsKey("spa"));
         RunChecks(args);
     }
@@ -89,7 +92,7 @@ public partial class Main : Node3D
         if (_drive.Active)
         {
             _driveTime += delta;
-            _status.Text = $"{(_driveTime < HelpTime ? DriveHelp : "")}{Engine.GetFramesPerSecond():F0} fps";
+            _status.Text = $"{(_driveTime < HelpTime ? DriveHelp + (_trying is null ? "" : TestHelp) : "")}{Engine.GetFramesPerSecond():F0} fps";
             return;
         }
 
@@ -101,6 +104,12 @@ public partial class Main : Node3D
         if (_editor.Active)
         {
             _status.Text = $"{Engine.GetFramesPerSecond():F0} fps\n{EditHelp}";
+            return;
+        }
+
+        if (Testing)
+        {
+            _status.Text = $"{Engine.GetFramesPerSecond():F0} fps\nD-pad: move    Cross: choose    Circle: back    Or use the mouse";
             return;
         }
 
@@ -130,7 +139,12 @@ public partial class Main : Node3D
         }
     }
 
-    public override void _ExitTree() => _work.Cancel();
+    public override void _ExitTree()
+    {
+        _work.Cancel();
+        _drive.Recorder?.GiveUp(); // keeps the lap being driven when the window is closed
+        _testFolder?.Finish();
+    }
 
     private void OnKey(Key key)
     {
@@ -138,6 +152,16 @@ public partial class Main : Node3D
         {
             OnDriveKey(key);
             return;
+        }
+
+        if (Testing && key is not (Key.H or Key.F11 or Key.F))
+        {
+            if (key == Key.Escape)
+            {
+                BackInTest();
+            }
+
+            return; // the test panel is in charge
         }
 
         switch (key)
@@ -181,6 +205,16 @@ public partial class Main : Node3D
             return;
         }
 
+        if (Testing)
+        {
+            if (button == JoyButton.B)
+            {
+                BackInTest();
+            }
+
+            return;
+        }
+
         switch (button)
         {
             case JoyButton.A when _editor.Active:
@@ -217,12 +251,18 @@ public partial class Main : Node3D
         bool rumble = _settings.GetValue("controller", "rumble", true).AsBool();
         bool triggers = _settings.GetValue("controller", "triggers", true).AsBool();
         _drive.Audio.Loudness = Math.Clamp(_settings.GetValue("sound", "loudness", 0.7).AsDouble(), 0, 1);
+        _drive.Audio.Voice = (EngineVoice)Math.Clamp(_settings.GetValue("sound", "voice", 0).AsInt32(), 0, 2);
         (_drive.Rumble, _drive.TriggerEffects) = (rumble ? 1 : 0, triggers);
-        _panel.Build(quality, time, _terrain, hasSpa: Godot.FileAccess.FileExists(SpaFile), rumble, triggers, _drive.Audio.Loudness);
+        _panel.Build(quality, time, _terrain, hasSpa: Godot.FileAccess.FileExists(SpaFile), rumble, triggers, _drive.Audio.Loudness, _drive.Audio.Voice);
         _panel.LoudnessChanged += v =>
         {
             _drive.Audio.Loudness = v;
             Remember("sound", "loudness", v);
+        };
+        _panel.VoiceChanged += v =>
+        {
+            _drive.Audio.Voice = v;
+            Remember("sound", "voice", (int)v);
         };
         _panel.RumbleToggled += on =>
         {
@@ -265,6 +305,7 @@ public partial class Main : Node3D
             Remember("graphics", "quality", (int)q);
         };
         BuildEditor();
+        BuildTest();
         _screen.AddChild(_editor);
         _screen.AddChild(_panel);
         _screen.AddChild(_editPanel);
@@ -311,8 +352,9 @@ public partial class Main : Node3D
     /// <param name="spa">This is the real Spa.</param>
     /// <param name="opened">This comes from a file.</param>
     /// <param name="sameTrack">Only its surroundings changed, so the camera stays where it is.</param>
+    /// <param name="shown">Called once the track is on screen.</param>
     /// <param name="edited">This is the track being edited, so the camera stays where it is.</param>
-    private async void Show(Func<CancellationToken, Circuit?> make, bool spa, bool opened = false, bool edited = false, bool sameTrack = false)
+    private async void Show(Func<CancellationToken, Circuit?> make, bool spa, bool opened = false, bool edited = false, bool sameTrack = false, Action? shown = null)
     {
         _work.Cancel();
         _work = new CancellationTokenSource();
@@ -332,6 +374,12 @@ public partial class Main : Node3D
                     }
 
                     var made = track is null ? null : TrackMeshBuilder.Build(track, cancel);
+                    if (made is not null && !_warm)
+                    {
+                        _warm = true;
+                        DriveMode.WarmUp(made);
+                    }
+
                     return (made, made is null ? [] : PlantView.Arrange(made.Planting));
                 },
                 cancel);
@@ -362,6 +410,7 @@ public partial class Main : Node3D
                     FinishEditing();
                 }
 
+                _car.WarmUp();
                 _map.SetTrack(model.Track);
                 _panel.ShowFacts(model.Track, spa);
                 if (opened)
@@ -372,6 +421,7 @@ public partial class Main : Node3D
                 }
 
                 GD.Print($"{model.Track.Name}: {ready:F0} ms in the background, {clock.Elapsed.TotalMilliseconds - ready:F0} ms to show");
+                shown?.Invoke();
             }
 
             _panel.SetBusy(false);

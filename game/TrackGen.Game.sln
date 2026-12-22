@@ -1,0 +1,27 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Godot needs this file to export. For everything else, use TrackGen.slnx.
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TrackGen.Game", "TrackGen.Game.csproj", "{6B1D3C5E-8A0F-4B7E-9C21-3F5A7D9E1B02}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TrackGen.Core", "..\src\TrackGen.Core\TrackGen.Core.csproj", "{A4C7E2D1-5B39-4F68-8E10-2D6C9B7F4A13}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		ExportDebug|Any CPU = ExportDebug|Any CPU
+		ExportRelease|Any CPU = ExportRelease|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{6B1D3C5E-8A0F-4B7E-9C21-3F5A7D9E1B02}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B1D3C5E-8A0F-4B7E-9C21-3F5A7D9E1B02}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B1D3C5E-8A0F-4B7E-9C21-3F5A7D9E1B02}.ExportDebug|Any CPU.ActiveCfg = ExportDebug|Any CPU
+		{6B1D3C5E-8A0F-4B7E-9C21-3F5A7D9E1B02}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{6B1D3C5E-8A0F-4B7E-9C21-3F5A7D9E1B02}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{6B1D3C5E-8A0F-4B7E-9C21-3F5A7D9E1B02}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+		{A4C7E2D1-5B39-4F68-8E10-2D6C9B7F4A13}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A4C7E2D1-5B39-4F68-8E10-2D6C9B7F4A13}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A4C7E2D1-5B39-4F68-8E10-2D6C9B7F4A13}.ExportDebug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A4C7E2D1-5B39-4F68-8E10-2D6C9B7F4A13}.ExportDebug|Any CPU.Build.0 = Debug|Any CPU
+		{A4C7E2D1-5B39-4F68-8E10-2D6C9B7F4A13}.ExportRelease|Any CPU.ActiveCfg = Release|Any CPU
+		{A4C7E2D1-5B39-4F68-8E10-2D6C9B7F4A13}.ExportRelease|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

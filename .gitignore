@@ -14,3 +14,11 @@ obj/
 *.user
 TestResults/
 *.csproj.old
+
+# Made or fetched by tools/build_exe.sh
+build/
+tools/godot-template/
+
+# Survey data of the real Spa. Optional, and kept out of the repo because of its licences.
+concept/spa.js
+game/data/spa.json

@@ -23,6 +23,8 @@ public partial class PlantView : Node3D
         ("bush_b", 1.86f, 0.84f, 1.68f),
     ];
 
+    internal static IReadOnlyList<(string Name, float Card, float Middle, float Height)> Photos => _photos;
+
     private static readonly Lazy<ShaderMaterial> _look = new(MakeLook);
 
     /// <summary>Points towards the sun, so plants can be lit from the right side.</summary>

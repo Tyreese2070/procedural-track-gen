@@ -48,6 +48,9 @@ public sealed class TrackSurface(Circuit track, TrackCurve curve, CrossSection b
         return new SurfacePoint(height, distance, offset, past, beside.KindAt(distance, side, past, Math.Abs(offset)));
     }
 
+    /// <summary>The sample at a distance along the lap.</summary>
+    internal int Sample(double distance) => Maths.Wrap(Maths.Round(distance / track.Spacing), track.Count);
+
     /// <summary>The barrier on one side, as a distance from the centreline, and how fast it moves away along the lap.</summary>
     public (double Offset, double Slope) Wall(double distance, int side)
     {

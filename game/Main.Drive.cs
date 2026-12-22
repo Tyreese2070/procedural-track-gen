@@ -1,4 +1,5 @@
 using Godot;
+using TrackGen.Core.Sound;
 using TrackGen.Core.Storage;
 
 namespace TrackGen.Game;
@@ -8,7 +9,7 @@ public partial class Main
 {
     private const string DriveHelp =
         "R2 or W: throttle    L2 or S: brake, then reverse\nLeft stick or A/D: steer    Square or C: camera\n" +
-        "Triangle or Backspace: back onto the track\nCreate or R: restart    Options or Esc: stop driving\nD-pad down or Tab: edit here    M: sound on or off\n";
+        "Triangle or Backspace: back onto the track\nCreate or R: restart    Options or Esc: stop driving\nD-pad down or Tab: edit here    M: sound on or off    V: engine sound\n";
 
     private const double HelpTime = 12;
 
@@ -45,9 +46,10 @@ public partial class Main
 
     private void ShowMode(bool driving)
     {
-        _panel.Visible = !driving && !_editor.Active;
+        _panel.Visible = !driving && !_editor.Active && !Testing;
+        _testPanel.Visible = !driving && Testing;
         _editor.Visible = _editPanel.Visible = !driving && _editor.Active;
-        _camera.ProcessMode = driving ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
+        _camera.ProcessMode = driving || Testing ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
         _map.Visible = driving || !_editor.Active; // it would cover corners you want to drag
         _map.Camera = driving ? _drive.Camera : _camera;
         _map.MouseFilter = driving ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
@@ -63,6 +65,9 @@ public partial class Main
             case Key.M:
                 _drive.Audio.Muted = !_drive.Audio.Muted;
                 break;
+            case Key.V:
+                NextVoice();
+                break;
             case Key.Backspace:
                 _drive.ResetToTrack();
                 break;
@@ -70,10 +75,16 @@ public partial class Main
                 _drive.Restart();
                 break;
             case Key.Escape:
-                StopDriving();
+                LeaveCar();
                 break;
-            case Key.Tab:
+            case Key.Tab when !Testing:
                 EditHere();
+                break;
+            case Key.G:
+                MarkCorner(liked: true);
+                break;
+            case Key.B:
+                MarkCorner(liked: false);
                 break;
         }
     }
@@ -92,12 +103,27 @@ public partial class Main
                 _drive.Restart();
                 break;
             case JoyButton.Start:
-                StopDriving();
+                LeaveCar();
                 break;
-            case JoyButton.DpadDown:
+            case JoyButton.DpadDown when !Testing:
                 EditHere();
                 break;
+            case JoyButton.DpadRight:
+                MarkCorner(liked: true);
+                break;
+            case JoyButton.DpadLeft:
+                MarkCorner(liked: false);
+                break;
         }
+    }
+
+    /// <summary>Tries another engine sound without leaving the car.</summary>
+    private void NextVoice()
+    {
+        var voice = (EngineVoice)(((int)_drive.Audio.Voice + 1) % Enum.GetValues<EngineVoice>().Length);
+        _drive.Audio.Voice = _panel.Voice = voice;
+        Remember("sound", "voice", (int)voice);
+        _hud.Announce($"Engine sound: {voice}");
     }
 
     private void AskSave()

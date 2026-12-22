@@ -12,13 +12,15 @@ public class DetailTests(ITestOutputHelper output)
     [Fact]
     public void DetailsFitOnManyTracks()
     {
-        int pits = 0, walls = 0, samples = 0;
+        int pits = 0, early = 0, late = 0, walls = 0, samples = 0;
         double widest = 0, narrowest = 99, steepest = 0, runoff = 0;
         const int Tracks = 100;
         for (int i = 0; i < Tracks; i++)
         {
             var t = Generate(i);
             pits += t.Pit is null ? 0 : 1;
+            early += t.Pit is { StartsBeforeLastCorner: true } ? 1 : 0;
+            late += t.Pit is { EndsAfterFirstCorner: true } ? 1 : 0;
             foreach (var (side, sign, width) in new[] { (t.Right, 1, t.WidthRight), (t.Left, -1, t.WidthLeft) })
             {
                 for (int k = 0; k < t.Count; k++)
@@ -55,7 +57,7 @@ public class DetailTests(ITestOutputHelper output)
             steepest = Math.Max(steepest, t.Bank.Max(Math.Abs));
         }
 
-        output.WriteLine($"{pits} of {Tracks} have pits, {walls * 100.0 / samples:F1}% walled, width {narrowest:F1}-{widest:F1} m, banking to {Math.Atan(steepest) * 57.3:F1} degrees, runoff to {runoff:F0} m");
+        output.WriteLine($"{pits} of {Tracks} have pits, {early} start before the last corner, {late} end after the first, {walls * 100.0 / samples:F1}% walled, width {narrowest:F1}-{widest:F1} m, banking to {Math.Atan(steepest) * 57.3:F1} degrees, runoff to {runoff:F0} m");
         Assert.InRange(pits, 90, Tracks);
         Assert.InRange(narrowest, 12, 13.5);
         Assert.InRange(widest, 14.5, 15.1);
@@ -66,6 +68,10 @@ public class DetailTests(ITestOutputHelper output)
     [InlineData("1")]
     [InlineData("2")]
     [InlineData("spa")]
+    [InlineData("Crossover:1")]
+    [InlineData("Crossover:2")]
+    [InlineData("BankedCorner:1")]
+    [InlineData("Corkscrew:1")]
     public void TheCarDrivesOnWhatIsDrawn(string seed)
     {
         var model = Model(seed);
@@ -74,8 +80,12 @@ public class DetailTests(ITestOutputHelper output)
         string where = "";
         foreach (var mesh in model.Meshes.Where(m => m.Kind is MeshKind.Kerb or MeshKind.Runoff or MeshKind.Road || m.Name.StartsWith("GRASS")))
         {
-            int near = -1;
             var used = mesh.Indices.ToHashSet();
+
+            // Start on the right part of the lap, because two roads can pass over the same spot.
+            int pieces = model.Meshes.Count(m => m.Kind == MeshKind.Road), piece = int.Parse(mesh.Name[^2..]), first = used.Count == 0 ? 0 : used.Min();
+            int near = Enumerable.Range(piece * model.Track.Count / pieces, (model.Track.Count / pieces) + 1).Select(i => i % model.Track.Count)
+                .MinBy(i => Maths.Hypot(model.Track.X[i] - mesh.Positions[first * 3], model.Track.Y[i] - mesh.Positions[(first * 3) + 1]));
             for (int v = 0; v < mesh.VertexCount; v++)
             {
                 if (!used.Contains(v))
@@ -99,7 +109,7 @@ public class DetailTests(ITestOutputHelper output)
             foreach (int side in new[] { 1, -1 })
             {
                 double? last = null;
-                int near = -1;
+                int near = surface.Sample(s);
                 double limit = Math.Min(surface.Wall(s, side).Offset, 45);
                 for (double across = 5; across < limit; across += 0.1)
                 {
@@ -119,6 +129,8 @@ public class DetailTests(ITestOutputHelper output)
     [InlineData("1")]
     [InlineData("3")]
     [InlineData("spa")]
+    [InlineData("Crossover:1")]
+    [InlineData("Crossover:2")]
     public void BarriersCanNeverBePassed(string seed)
     {
         var model = Model(seed);
@@ -195,31 +207,32 @@ public class DetailTests(ITestOutputHelper output)
         var pit = model.Track.Pit!;
         var surface = new TrackSurface(model);
         var car = new Car(surface);
-        car.Place(model.Curve, model.Track.Length - 40);
+        car.Place(model.Curve, pit.Start - 40 + model.Track.Length);
         double fastest = 0, time = 0;
         bool limited = false;
         int outside = 0;
-        while (car.Distance < pit.Start || car.Distance > pit.End)
+        double Gone() => (car.Distance - pit.Start + model.Track.Length) % model.Track.Length;
+        while (Gone() > 100)
         {
             Follow(12);
         }
 
-        while (car.Distance < pit.End - 1 && time < 90)
+        while (Gone() < pit.End - pit.Start - 1 && time < 120)
         {
-            Follow(30);
+            Follow(car.Distance > pit.From && car.Distance < pit.To ? 30 : 13);
             limited |= car.Limiter;
             outside += car.Wheels.All(w => !w.OnRoad) ? 1 : 0;
             Assert.Equal(0, car.Feel.Scrape);
-            if (car.Distance > pit.Start + PitLane.Ramp + 40 && car.Distance < pit.End - PitLane.Ramp - 5)
+            if (car.Distance > pit.From + 60 && car.Distance < pit.To - 5)
             {
                 fastest = Math.Max(fastest, car.State.Speed);
             }
         }
 
-        output.WriteLine($"{seed}: pit lane in {time:F0} s, fastest {fastest * 3.6:F0} km/h, side {pit.Side}");
+        output.WriteLine($"{seed}: pit lane in {time:F0} s, fastest {fastest * 3.6:F0} km/h, side {pit.Side}, before the last corner {pit.StartsBeforeLastCorner}, after the first {pit.EndsAfterFirstCorner}");
         Assert.True(limited);
         Assert.Equal(0, outside);
-        Assert.InRange(time, 5, 80);
+        Assert.InRange(time, 5, 110);
         Assert.InRange(fastest * 3.6, 70, 82);
 
         void Follow(double speed)
@@ -290,7 +303,10 @@ public class DetailTests(ITestOutputHelper output)
         }
         else
         {
-            track = TrackGenerator.Generate(seed, new TrackWeights(), TestContext.Current.CancellationToken)!;
+            // "Crossover:1" is seed 1 with that feature.
+            string[] parts = seed.Split(':');
+            var weights = parts.Length < 2 ? new TrackWeights() : new TrackWeights(Feature: Enum.Parse<TrackFeature>(parts[0]));
+            track = TrackGenerator.Generate(parts[^1], weights, TestContext.Current.CancellationToken)!;
         }
 
         return TrackMeshBuilder.Build(track, TestContext.Current.CancellationToken);

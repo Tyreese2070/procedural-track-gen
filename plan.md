@@ -11,7 +11,7 @@ One desktop program: generate a circuit, drive it, edit it.
 - [x] Stage 7: Track detail (checkpoint)
 - [x] Stage 8: Editing (checkpoint)
 - [x] Stage 11: Graphics and scenery
-- [ ] Stage 12: Finishing the program (next): cockpit stutter, a normal .exe, realistic pit lanes, tracks that cross over themselves and other real track features, better city buildings and trees
+- [x] Stage 12: Finishing the program: cockpit stutter, a normal .exe, realistic pit lanes, tracks that cross over themselves and other real track features, better city buildings and trees
 - [ ] Stage 6: Judge the layouts (moved after graphics)
 - [ ] Stage 9: Assetto Corsa export
 - [ ] Stage 10 (optional): Deeper driving feel
@@ -173,7 +173,7 @@ The aim: from the cockpit, a generated track looks like a good Assetto Corsa mod
 - **Checks:** nothing stands on the road, runoff or pit lane on 100 tracks; same seed, same scenery; laptop at 60 fps or more at 1080p on medium.
 
 ### Stage 6 (moved after graphics): Judge the layouts
-- 6.1 You drive about 20 tracks and rate them inside the program, with a note.
+- 6.1 You drive a fixed set of 12 tracks and rate them inside the program (**Track test**). Every lap is recorded. Built, waiting for results.
 - 6.2 I look for common causes of bad ratings: blind crests, awkward rhythm, corners too close together.
 - 6.3 Fix the generator and re-check. This changes tracks for old seeds, so the generator version goes up.
 - **Done when:** most new tracks are ones you would drive again.
