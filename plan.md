@@ -122,6 +122,7 @@ One desktop program: generate a circuit, drive it, edit it.
 - 4.3 Chase and cockpit cameras.
 - 4.4 Lap timer, three sectors, track limits, and reset to track.
 - 4.5 On-screen speed, gear, revs, pedals and lap time.
+- 4.6 Basic save and open for generated tracks, moved forward from stage 8.
 - **Done when:** you can finish timed laps on a generated track and on Spa.
 
 ### Stage 5: Driving feel (checkpoint)
@@ -150,7 +151,7 @@ One desktop program: generate a circuit, drive it, edit it.
 - **Done when:** all of it can be driven over or hit without glitches.
 
 ### Stage 8: Editing (checkpoint, in your order)
-- 8.1 Foundation: select, undo and redo, save and load, live warnings. Built first because every tool needs it.
+- 8.1 Foundation: select, undo and redo, live warnings, and saving edits. Built first because every tool needs it.
 - 8.2 Drag corners and straights, with the loop kept closed.
 - 8.3 Change one corner: type, radius, angle, width, banking.
 - 8.4 Raise and lower the track, then the land.

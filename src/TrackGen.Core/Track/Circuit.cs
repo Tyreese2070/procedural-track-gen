@@ -1,4 +1,5 @@
 using TrackGen.Core.Generation;
+using TrackGen.Core.Land;
 
 namespace TrackGen.Core.Track;
 
@@ -139,6 +140,12 @@ public sealed class Circuit
     /// <summary>Average depth of digging and filling along the road, in metres.</summary>
     public double Earthworks { get; internal set; }
 
+    /// <summary>The generator version that made this. 0 for surveyed circuits.</summary>
+    public int GeneratorVersion { get; internal set; }
+
+    /// <summary>The generated hills, or null for surveyed circuits.</summary>
+    public LandShape? Land { get; internal set; }
+
     /// <summary>Untouched land height at any point, on the same scale as <see cref="Z"/>.</summary>
     public Func<double, double, double> NaturalGround { get; internal set; } = (_, _) => 0;
 
@@ -158,6 +165,14 @@ public sealed class Circuit
             double dx = X[b] - X[a], dy = Y[b] - Y[a], d = Maths.Hypot(dx, dy);
             NormalX[i] = -dy / d;
             NormalY[i] = dx / d;
+        }
+    }
+
+    internal void UpdateVerticalCurvature()
+    {
+        for (int i = 0; i < Count; i++)
+        {
+            VerticalCurvature[i] = (Grade[i] - Grade[i == 0 ? Count - 1 : i - 1]) / Spacing;
         }
     }
 

@@ -15,7 +15,7 @@ public class PortTests(ITestOutputHelper output)
     [Fact]
     public void LandscapeHeightsMatch()
     {
-        var land = new Landscape(new SeededRandom("heights"));
+        var land = new Landscape(Landscape.NewSalt(new SeededRandom("heights")));
 
         foreach (double[] h in Reference.Heights)
         {
@@ -53,7 +53,7 @@ public class PortTests(ITestOutputHelper output)
                 Assert.Equal(expected.Length, track.Length, 1e-6);
                 Assert.Equal(expected.Drift, track.Drift, 1e-6);
 
-                var land = new Landscape(new SeededRandom($"land:{set.Key}"));
+                var land = new Landscape(Landscape.NewSalt(new SeededRandom($"land:{set.Key}")));
                 var profile = RoadProfile.Create(track, (x, y) => 60 * land.Height(x, y), expected.Weights.Elevation / 100);
                 Assert.Equal(expected.Earthworks, profile.Earthworks, 1e-6);
                 LapSimulator.Run(track, linePasses: 3);

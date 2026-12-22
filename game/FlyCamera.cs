@@ -173,7 +173,7 @@ public partial class FlyCamera : Camera3D
 
         Riding = false;
         Turn(-Stick(JoyAxis.RightX) * StickLookSpeed * dt, -Stick(JoyAxis.RightY) * StickLookSpeed * dt);
-        bool fast = (!typing && Input.IsPhysicalKeyPressed(Key.Shift)) || Input.IsJoyButtonPressed(0, JoyButton.LeftStick);
+        bool fast = (!typing && Input.IsPhysicalKeyPressed(Key.Shift)) || Pad.Pressed(JoyButton.LeftStick);
         var wanted = ((Basis.X * sideways) - (Basis.Z * forward) + (Vector3.Up * up)).LimitLength(1) * FlySpeed * (fast ? 4 : 1);
         _velocity = _velocity.Lerp(wanted, 1 - Mathf.Exp(-9 * dt));
         Position += _velocity * dt;
@@ -189,12 +189,7 @@ public partial class FlyCamera : Camera3D
         }
     }
 
-    /// <summary>Reads a stick or trigger with a dead zone and finer control near the middle.</summary>
-    private static float Stick(JoyAxis axis)
-    {
-        float v = Input.GetJoyAxis(0, axis), size = Math.Abs(v);
-        return size < 0.15f ? 0 : Math.Sign(v) * Mathf.Pow((size - 0.15f) / 0.85f, 1.6f);
-    }
+    private static float Stick(JoyAxis axis) => Pad.Axis(axis, 0.15f, 1.6f);
 
     private void Wheel(int way)
     {

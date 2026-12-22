@@ -1,5 +1,6 @@
 using Godot;
 using TrackGen.Core.Meshing;
+using TrackGen.Core.Storage;
 
 namespace TrackGen.Game;
 
@@ -34,6 +35,19 @@ public partial class Main
         else if (view == "ride")
         {
             _camera.ToggleRide();
+        }
+
+        if (args.TryGetValue("drive", out string? seconds))
+        {
+            // The computer drives for a while. --drive=30 --camera=1 waits 30 seconds, with the second camera.
+            StartDriving();
+            _drive.Automatic = true;
+            for (int i = 0; i < int.Parse(args.GetValueOrDefault("camera", "0")); i++)
+            {
+                _drive.NextView();
+            }
+
+            await ToSignal(GetTree().CreateTimer(double.Parse(seconds)), Godot.Timer.SignalName.Timeout);
         }
 
         await Frames(view == "ride" ? 180 : 20);
@@ -159,6 +173,49 @@ public partial class Main
         await Tap(Key.H);
         Report("H hides the panels", !_screen.Visible);
         await Tap(Key.H);
+
+        // Save, change to another track, and open the saved one again.
+        old = _view.Model;
+        _panel.Seed = "kept";
+        Start(spa: false);
+        await Ready(old);
+        var kept = _view.Model!;
+        string file = Path.Combine(Path.GetTempPath(), $"trackgen-check-{Guid.NewGuid():N}{TrackFile.Extension}");
+        SaveTrack(file);
+        Start(spa: true);
+        await Ready(kept);
+        old = _view.Model;
+        OpenTrack(file);
+        await Ready(old);
+        File.Delete(file);
+        Report("Saved track opens again", _view.Model!.Track.LapTime == kept.Track.LapTime && _panel.Seed == "kept");
+
+        await Tap(Key.Enter);
+        Report("Enter starts driving", _drive.Active && !_panel.Visible);
+        async Task Hold(Key key, double time)
+        {
+            Press(key, true);
+            await ToSignal(GetTree().CreateTimer(time), Godot.Timer.SignalName.Timeout);
+            Press(key, false);
+            await Frames(2);
+        }
+
+        await Hold(Key.W, 3);
+        double fast = _drive.State.Speed;
+        Report($"W accelerates ({fast * 3.6:F0} km/h)", fast > 25);
+        Report("Lap timer starts at the line", _drive.Timer!.Running);
+        double heading = _drive.State.Heading;
+        await Hold(Key.D, 0.4);
+        Report("D steers right", _drive.State.Heading > heading + 0.02);
+        await Hold(Key.S, 1);
+        Report("S brakes", _drive.State.Speed < fast * 0.7);
+        await Tap(Key.Backspace);
+        Report("Backspace puts the car back", _drive.State.Speed < 1 && !_drive.OffTrack);
+        await Tap(Key.C);
+        await Tap(Key.C);
+        await Tap(Key.C);
+        await Tap(Key.Escape);
+        Report("Esc stops driving", !_drive.Active && _panel.Visible && _camera.Current);
     }
 
     private async Task Frames(int count)
