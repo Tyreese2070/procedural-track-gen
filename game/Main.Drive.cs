@@ -1,4 +1,5 @@
 using Godot;
+using TrackGen.Core.Sound;
 using TrackGen.Core.Storage;
 
 namespace TrackGen.Game;
@@ -8,7 +9,7 @@ public partial class Main
 {
     private const string DriveHelp =
         "R2 or W: throttle    L2 or S: brake, then reverse\nLeft stick or A/D: steer    Square or C: camera\n" +
-        "Triangle or Backspace: back onto the track\nCreate or R: restart    Options or Esc: stop driving\nD-pad down or Tab: edit here    M: sound on or off\n";
+        "Triangle or Backspace: back onto the track\nCreate or R: restart    Options or Esc: stop driving\nD-pad down or Tab: edit here    M: sound on or off    V: engine sound\n";
 
     private const double HelpTime = 12;
 
@@ -64,6 +65,9 @@ public partial class Main
             case Key.M:
                 _drive.Audio.Muted = !_drive.Audio.Muted;
                 break;
+            case Key.V:
+                NextVoice();
+                break;
             case Key.Backspace:
                 _drive.ResetToTrack();
                 break;
@@ -111,6 +115,15 @@ public partial class Main
                 MarkCorner(liked: false);
                 break;
         }
+    }
+
+    /// <summary>Tries another engine sound without leaving the car.</summary>
+    private void NextVoice()
+    {
+        var voice = (EngineVoice)(((int)_drive.Audio.Voice + 1) % Enum.GetValues<EngineVoice>().Length);
+        _drive.Audio.Voice = _panel.Voice = voice;
+        Remember("sound", "voice", (int)voice);
+        _hud.Announce($"Engine sound: {voice}");
     }
 
     private void AskSave()

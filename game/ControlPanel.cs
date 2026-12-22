@@ -2,6 +2,7 @@ using System.Globalization;
 using Godot;
 using TrackGen.Core.Generation;
 using TrackGen.Core.Land;
+using TrackGen.Core.Sound;
 using TrackGen.Core.Storage;
 using TrackGen.Core.Track;
 
@@ -25,6 +26,7 @@ public partial class ControlPanel : PanelContainer
     private readonly HSlider _elevation;
     private readonly OptionButton _feature;
     private OptionButton? _terrain;
+    private OptionButton? _voice;
     private readonly Button _spa;
     private readonly Button _save;
     private readonly Button _edit;
@@ -101,6 +103,8 @@ public partial class ControlPanel : PanelContainer
 
     public event Action<double>? LoudnessChanged;
 
+    public event Action<EngineVoice>? VoiceChanged;
+
     public string Seed
     {
         get => _seed.Text.Trim();
@@ -121,6 +125,13 @@ public partial class ControlPanel : PanelContainer
         set => _terrain?.Selected = (int)value;
     }
 
+    /// <summary>Shows another choice without announcing a change.</summary>
+    public EngineVoice Voice
+    {
+        get => (EngineVoice)(_voice?.Selected ?? 0);
+        set => _voice?.Selected = (int)value;
+    }
+
     /// <summary>There is an automatically saved edit to go back to.</summary>
     public bool HasLastEdit
     {
@@ -135,7 +146,7 @@ public partial class ControlPanel : PanelContainer
 
     public void SetBusy(bool busy) => _busy.Modulate = busy ? Colors.White : Colors.Transparent;
 
-    public void Build(Quality quality, TimeOfDay time, Terrain terrain, bool hasSpa, bool rumble, bool triggers, double loudness)
+    public void Build(Quality quality, TimeOfDay time, Terrain terrain, bool hasSpa, bool rumble, bool triggers, double loudness, EngineVoice voice)
     {
         var seedRow = new HBoxContainer();
         seedRow.AddChild(Ui.Text("Seed"));
@@ -184,6 +195,9 @@ public partial class ControlPanel : PanelContainer
         _rows.AddChild(Ui.Choice("Time of day", time, t => TimeChanged?.Invoke(t)));
         _rows.AddChild(Ui.Choice("Graphics", quality, q => QualityChanged?.Invoke(q)));
         _rows.AddChild(Ui.Slider("Sound", loudness, 0, 1, 0.05, v => LoudnessChanged?.Invoke(v)));
+        var engine = Ui.Choice("Engine sound", voice, v => VoiceChanged?.Invoke(v));
+        _voice = engine.GetChildren().OfType<OptionButton>().Single();
+        _rows.AddChild(engine);
         _rows.AddChild(Ui.Pair(
             Ui.Check("Racing line", true, on => LineToggled?.Invoke(on)),
             Ui.Check("Corner numbers", true, on => NumbersToggled?.Invoke(on))));

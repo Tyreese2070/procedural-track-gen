@@ -12,7 +12,8 @@ public partial class CarAudio : AudioStreamPlayer
     private const double FadeTime = 0.3;
 
     private readonly CarSound _sound = new();
-    private float[] _mono = [];
+    private float[] _left = [];
+    private float[] _right = [];
     private Vector2[] _pairs = [];
     private double _fading;
 
@@ -20,6 +21,12 @@ public partial class CarAudio : AudioStreamPlayer
 
     /// <summary>Loudness from 0 to 1.</summary>
     public double Loudness { get; set; } = 0.7;
+
+    public EngineVoice Voice
+    {
+        get => _sound.Voice;
+        set => _sound.Voice = value;
+    }
 
     public bool Muted { get; set; }
 
@@ -69,16 +76,17 @@ public partial class CarAudio : AudioStreamPlayer
             return;
         }
 
-        if (_mono.Length != free)
+        if (_left.Length != free)
         {
-            Array.Resize(ref _mono, free);
+            Array.Resize(ref _left, free);
+            Array.Resize(ref _right, free);
             Array.Resize(ref _pairs, free);
         }
 
-        _sound.Render(_mono);
+        _sound.Render(_left, _right);
         for (int i = 0; i < free; i++)
         {
-            _pairs[i] = new Vector2(_mono[i], _mono[i]);
+            _pairs[i] = new Vector2(_left[i], _right[i]);
         }
 
         output.PushBuffer(_pairs);

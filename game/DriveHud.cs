@@ -48,10 +48,7 @@ public partial class DriveHud : Control
             }
 
             DrawTimes(timer);
-            if (_drive.Recorder is not null)
-            {
-                DrawMessages();
-            }
+            DrawMessages();
 
             if (_drive.Paused)
             {
@@ -64,7 +61,7 @@ public partial class DriveHud : Control
     {
         var font = ThemeDB.FallbackFont;
         float y = 16;
-        foreach (var (text, size) in new[] { (Headline, 15), (_announceLeft > 0 ? _announcement : "", 20) })
+        foreach (var (text, size) in new[] { (_drive.Recorder is null ? "" : Headline, 15), (_announceLeft > 0 ? _announcement : "", 20) })
         {
             if (text.Length > 0)
             {

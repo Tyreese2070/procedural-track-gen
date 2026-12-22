@@ -115,7 +115,7 @@ public partial class DriveMode : Node3D
 
         var sound = new CarSound();
         sound.Set(SoundInput.From(car, 1, 1), 0);
-        sound.Render(new float[4096]);
+        sound.Render(new float[4096], new float[4096]);
         _ = Pose(car.State, car.State, 0.5);
     }
 

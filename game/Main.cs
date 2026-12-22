@@ -3,6 +3,7 @@ using Godot;
 using TrackGen.Core.Generation;
 using TrackGen.Core.Land;
 using TrackGen.Core.Meshing;
+using TrackGen.Core.Sound;
 using TrackGen.Core.Storage;
 using TrackGen.Core.Track;
 
@@ -250,12 +251,18 @@ public partial class Main : Node3D
         bool rumble = _settings.GetValue("controller", "rumble", true).AsBool();
         bool triggers = _settings.GetValue("controller", "triggers", true).AsBool();
         _drive.Audio.Loudness = Math.Clamp(_settings.GetValue("sound", "loudness", 0.7).AsDouble(), 0, 1);
+        _drive.Audio.Voice = (EngineVoice)Math.Clamp(_settings.GetValue("sound", "voice", 0).AsInt32(), 0, 2);
         (_drive.Rumble, _drive.TriggerEffects) = (rumble ? 1 : 0, triggers);
-        _panel.Build(quality, time, _terrain, hasSpa: Godot.FileAccess.FileExists(SpaFile), rumble, triggers, _drive.Audio.Loudness);
+        _panel.Build(quality, time, _terrain, hasSpa: Godot.FileAccess.FileExists(SpaFile), rumble, triggers, _drive.Audio.Loudness, _drive.Audio.Voice);
         _panel.LoudnessChanged += v =>
         {
             _drive.Audio.Loudness = v;
             Remember("sound", "loudness", v);
+        };
+        _panel.VoiceChanged += v =>
+        {
+            _drive.Audio.Voice = v;
+            Remember("sound", "voice", (int)v);
         };
         _panel.RumbleToggled += on =>
         {
