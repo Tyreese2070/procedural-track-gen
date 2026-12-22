@@ -93,6 +93,36 @@ public class VehicleTests(ITestOutputHelper output)
         }
     }
 
+    [Theory]
+    [InlineData(40, 0, 10)]
+    [InlineData(60, 0, 17)]
+    [InlineData(80, 0, 24)]
+    [InlineData(110, 0, 40)]
+    [InlineData(60, 0.5, 20.5)]
+    [InlineData(80, 0.5, 28)]
+    [InlineData(80, 1, 28)]
+    [InlineData(80, -0.4, 17)]
+    public void TurnsTightlyAtLowSpeed(double kmh, double pedal, double widestRadius)
+    {
+        var (_, curve, surface) = Flat(width: 5000);
+        var car = new Car(surface);
+        car.Place(curve, 100);
+        Drive(car, kmh / 3.6, 0, 12);
+        double heading = car.State.Heading, metres = 0, slide = 0;
+        for (int i = 0; i < 240; i++)
+        {
+            double hold = pedal == 0 && car.State.Speed < kmh / 3.6 ? 0.15 : Math.Max(0, pedal);
+            car.Step(new CarInput(hold, Math.Max(0, -pedal), 1));
+            metres += car.State.Speed * Car.StepTime;
+            slide = Math.Max(slide, Math.Abs(Math.Atan2(car.State.Sideways, car.State.Forward)));
+        }
+
+        double turned = car.State.Heading - heading;
+        output.WriteLine($"{kmh} km/h, pedal {pedal}: {turned * 57.3:F0} degrees in 1 s, average radius {metres / turned:F1} m, now {car.State.Speed * 3.6:F0} km/h, slide {slide * 57.3:F0}, {car.State.SideAcceleration / 9.81:F2} g");
+        Assert.InRange(metres / turned, 5, widestRadius);
+        Assert.InRange(slide, 0, 0.3);
+    }
+
     [Fact]
     public void GrassIsSlower()
     {

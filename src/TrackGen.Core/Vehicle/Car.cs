@@ -46,14 +46,21 @@ public sealed class Car(TrackSurface surface)
     private const double GravityHeight = 0.3;
     private const double Inertia = 1150;
 
-    // These match the lap simulator, so its lap times are a fair target.
+    // These match the lap simulator, so its lap times are a fair target. In slow corners the car has some extra grip,
+    // mostly at the front, so the nose follows the steering instead of pushing wide.
     private const double Grip = 1.8;
     private const double Downforce = 0.0034;
     private const double Drag = 0.0012;
     private const double Power = 940;
 
+    private const double SlowFrontGrip = 0.22;
+    private const double SlowRearGrip = 0.14;
+
+    // The most cornering grip the rear tyres give up when driving hard, which helps the car turn on the throttle.
+    private const double ThrottleRotation = 0.12;
+
     private const double PeakSlip = 0.12;
-    private const double FullLock = 0.33;
+    private const double FullLock = 0.5;
     private const double BrakePower = 55;
     private const double GrassGrip = 0.5;
     private const double ShiftTime = 0.05;
@@ -85,7 +92,7 @@ public sealed class Car(TrackSurface surface)
         get
         {
             double v = Math.Max(_state.Speed, 1);
-            double turn = Wheelbase * Grip * (Maths.Gravity + (Downforce * v * v)) / (v * v);
+            double turn = Wheelbase * Grip * (1 + (SlowFrontGrip * Slowness(v))) * (Maths.Gravity + (Downforce * v * v)) / (v * v);
             double sliding = Math.Abs(Math.Atan2(_state.Sideways, Math.Max(Math.Abs(_state.Forward), 5)));
             return Math.Min(FullLock, turn + 0.07 + sliding);
         }
@@ -139,6 +146,8 @@ public sealed class Car(TrackSurface surface)
         frontShare = Math.Clamp(frontShare, 0.2, 0.75);
         double leanRight = Math.Clamp(-GravityHeight * c.SideAcceleration / (2 * HalfTrack * pressing), -0.4, 0.4);
 
+        double slow = Slowness(Math.Sqrt(v2));
+        double frontGrip = Grip * (1 + (SlowFrontGrip * slow)), rearGrip = Grip * (1.08 + (SlowRearGrip * slow));
         var (drive, reversing) = Engine(ref c, dt);
         double braking = reversing ? 0 : c.Brake * BrakePower;
         double forward = 0, sideways = 0, turning = 0;
@@ -147,7 +156,7 @@ public sealed class Car(TrackSurface surface)
             bool front = i < 2, right = i % 2 == 1;
             double along = front ? NoseToMiddle : -TailToMiddle, across = right ? HalfTrack : -HalfTrack;
             double share = (front ? frontShare : 1 - frontShare) * (right ? 0.5 + leanRight : 0.5 - leanRight);
-            double load = support * share, grip = load * Grip * (front ? 1 : 1.08) * (Wheels[i].OnRoad ? 1 : GrassGrip);
+            double load = support * share, grip = load * (front ? frontGrip : rearGrip) * (Wheels[i].OnRoad ? 1 : GrassGrip);
 
             // Movement of the tyre in the direction it points.
             double angle = front ? c.Steer : 0, cos = Math.Cos(angle), sin = Math.Sin(angle);
@@ -156,10 +165,16 @@ public sealed class Car(TrackSurface surface)
             double slip = Math.Atan(slide / Math.Max(Math.Abs(roll), 5));
             double side = -grip * TyreCurve(slip * (front ? 1 : 1.1));
 
+            if (!front && drive > 0)
+            {
+                side *= 1 - (ThrottleRotation * Math.Min(1, drive / 2 / Math.Max(grip, 0.1)));
+            }
+
             double push2 = front ? 0 : drive / 2;
             double stop = (braking * share) + (Wheels[i].OnRoad ? 0 : 3.5 * share);
             push2 -= Math.Sign(roll) * Math.Min(stop, Math.Abs(roll) / dt * share);
             double spare = Math.Sqrt(Math.Max(0, (grip * grip) - (side * side)));
+            spare = Math.Min(spare, grip * Grip * (front ? 1 : 1.08) / (front ? frontGrip : rearGrip)); // the extra is for cornering only
             push2 = Math.Clamp(push2, -spare, spare);
 
             double fx = (push2 * cos) - (side * sin), fy = (push2 * sin) + (side * cos);
@@ -204,6 +219,9 @@ public sealed class Car(TrackSurface surface)
         c.Pitch += (Math.Atan(slopeForward) + (c.ForwardAcceleration * 0.0004) - c.Pitch) * follow;
         c.Roll += (-Math.Atan(slopeRight) - (c.SideAcceleration * 0.0005) - c.Roll) * follow;
     }
+
+    /// <summary>1 up to about 55 km/h, fading to 0 by about 215 km/h.</summary>
+    private static double Slowness(double speed) => 1 - Maths.SmoothStep((speed - 15) / 45);
 
     /// <summary>Share of full sideways grip at a slip angle. Peaks at about 7 degrees, then fades gently.</summary>
     private static double TyreCurve(double slip) => Math.Sin(1.5 * Math.Atan(Math.Sqrt(3) * slip / PeakSlip));
