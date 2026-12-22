@@ -305,7 +305,13 @@ public partial class Main : Node3D
         try
         {
             var clock = Stopwatch.StartNew();
-            var model = await Task.Run(() => make(cancel) is { } track ? TrackMeshBuilder.Build(track, cancel) : null, cancel);
+            var (model, plants) = await Task.Run(
+                () =>
+                {
+                    var made = make(cancel) is { } track ? TrackMeshBuilder.Build(track, cancel) : null;
+                    return (made, made is null ? [] : PlantView.Arrange(made.Planting));
+                },
+                cancel);
             cancel.ThrowIfCancellationRequested();
             if (model is null)
             {
@@ -316,7 +322,7 @@ public partial class Main : Node3D
                 double ready = clock.Elapsed.TotalMilliseconds;
                 _spa = spa;
                 StopDriving();
-                _view.Display(model);
+                _view.Display(model, plants);
                 if (edited)
                 {
                     _camera.Refresh(model);
@@ -370,5 +376,6 @@ public partial class Main : Node3D
         view.ScreenSpaceAA = quality == Quality.Low ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
         view.Scaling3DScale = quality == Quality.Low ? 0.8f : 1;
         _daylight.SetQuality(quality);
+        _view.SetQuality(quality);
     }
 }

@@ -52,4 +52,4 @@ public sealed record MeshData(
 /// <summary>Everything needed to show a circuit in 3D.</summary>
 public sealed record TrackModel(
     Track.Circuit Track, Track.TrackCurve Curve, Land.GroundModel Ground, Land.CrossSection Beside,
-    IReadOnlyList<MeshData> Meshes);
+    IReadOnlyList<MeshData> Meshes, Scenery.Planting Planting);

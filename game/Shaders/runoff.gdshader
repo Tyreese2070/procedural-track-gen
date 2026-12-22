@@ -21,7 +21,7 @@ void fragment() {
 	vec3 colour, bump;
 	float strength;
 	if (UV2.x > 0.5) {
-		float grain = mix(1.0, detail(texture(asphalt_colour, at).rgb, 0.055), 0.7) * mix(1.0, detail(texture(asphalt_colour, wide).rgb, 0.055), 0.35);
+		float grain = mix(1.0, detail(texture(asphalt_colour, at).rgb, 0.050), 0.7) * mix(1.0, detail(texture(asphalt_colour, wide).rgb, 0.050), 0.35);
 		colour = vec3(0.150, 0.150, 0.153) * grain * (0.85 + 0.3 * noise(world.xz * 0.09));
 		colour *= UV2.x > 1.5 ? 0.85 : 1.0;
 		// Old spins and slides.
@@ -35,7 +35,7 @@ void fragment() {
 			colour = mix(colour, vec3(0.6), line * 0.9);
 		}
 	} else {
-		float grain = mix(1.0, detail(texture(gravel_colour, at).rgb, 0.36), 0.95) * mix(1.0, detail(texture(gravel_colour, wide).rgb, 0.36), 0.4);
+		float grain = mix(1.0, detail(texture(gravel_colour, at).rgb, 0.406), 0.95) * mix(1.0, detail(texture(gravel_colour, wide).rgb, 0.406), 0.4);
 		colour = vec3(0.37, 0.305, 0.22) * grain * (0.82 + 0.36 * noise(world.xz * 0.13));
 		// Raked lines.
 		colour *= 1.0 - 0.10 * smoothstep(0.55, 0.9, noise(vec2(edge * 2.4, 3.0))) * close;
@@ -43,7 +43,7 @@ void fragment() {
 		strength = 1.5;
 		// Grass creeps in at the edges.
 		float creep = 1.0 - smoothstep(0.1, 0.5, edge + 0.5 * (noise(world.xz * 1.7) - 0.5) + 0.35 * (noise(world.xz * 7.0) - 0.5));
-		colour = mix(colour, vec3(0.055, 0.076, 0.02) * detail(texture(grass_colour, at).rgb, 0.11), creep);
+		colour = mix(colour, vec3(0.055, 0.076, 0.02) * detail(texture(grass_colour, at).rgb, 0.245), creep);
 	}
 	ALBEDO = colour;
 	ROUGHNESS = 0.9;

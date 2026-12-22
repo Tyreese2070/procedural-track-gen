@@ -41,7 +41,7 @@ void fragment() {
 		}
 		ROUGHNESS = 0.75;
 	} else {
-		float grain = mix(1.0, detail(texture(concrete_colour, UV / 2.7).rgb, 0.33), 0.85);
+		float grain = mix(1.0, detail(texture(concrete_colour, UV / 2.7).rgb, 0.235), 0.85);
 		float joint = (1.0 - smoothstep(0.01, 0.01 + blur.x, abs(fract(UV.x / 4.0) - 0.5) * 4.0)) * (1.0 - smoothstep(0.1, 0.5, blur.x));
 		colour = vec3(0.40, 0.39, 0.365) * grain * (0.8 + 0.3 * grime) * (1.0 - 0.6 * joint);
 		colour = mix(colour, vec3(0.05), 0.4 * smoothstep(0.65, 0.85, noise(vec2(UV.x * 0.2, UV.y * 14.0))) * float(!top));

@@ -19,6 +19,7 @@ public static partial class TrackMeshBuilder
         var curve = new TrackCurve(track);
         var ground = new GroundModel(track, curve);
         var beside = new CrossSection(track, curve, ground);
+        var planting = Task.Run(() => Scenery.Planting.Create(track, curve, ground, beside, cancel), cancel);
         var meshes = new List<MeshData>();
         int chunks = Math.Max(1, Maths.Round(track.Length / ChunkLength));
         var pieces = new MeshData[chunks][];
@@ -38,7 +39,7 @@ public static partial class TrackMeshBuilder
         AddPitBuildings(meshes, track, curve, beside);
         cancel.ThrowIfCancellationRequested();
         AddLand(meshes, track, ground, beside, cancel);
-        return new TrackModel(track, curve, ground, beside, meshes);
+        return new TrackModel(track, curve, ground, beside, meshes, planting.GetAwaiter().GetResult());
     }
 
     private static MeshData Road(Circuit track, TrackCurve curve, double from, double to, string name)

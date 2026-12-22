@@ -1,5 +1,6 @@
 using Godot;
 using TrackGen.Core.Meshing;
+using TrackGen.Core.Scenery;
 using TrackGen.Core.Track;
 
 namespace TrackGen.Game;
@@ -16,13 +17,15 @@ public enum RoadColour
 public partial class TrackView : Node3D
 {
     private readonly ShaderMaterial _road = Load("road", "asphalt");
-    private readonly ShaderMaterial _land = Load("land", "grass");
+    private readonly ShaderMaterial _land = Load("land", "grass", "forest_floor");
     private readonly ShaderMaterial _line = Load("racing_line");
     private readonly ShaderMaterial _kerb = Load("kerb", "concrete");
     private readonly ShaderMaterial _runoff = Load("runoff", "gravel", "asphalt", "grass");
     private readonly ShaderMaterial _barrier = Load("barrier", "concrete");
     private readonly ShaderMaterial _garage = Load("garage");
     private readonly StandardMaterial3D _paint = new() { AlbedoColor = new Color(0.9f, 0.9f, 0.9f), Roughness = 0.8f };
+    private readonly PlantView _plants = new();
+    private readonly GrassView _grass = new();
     private Node3D? _lines;
     private Node3D? _numbers;
     private bool _showLine = true;
@@ -62,9 +65,27 @@ public partial class TrackView : Node3D
         }
     }
 
-    public void Display(TrackModel model)
+    /// <summary>How much greenery to draw.</summary>
+    public void SetQuality(Quality quality)
     {
-        foreach (var child in GetChildren())
+        _grass.Reach = quality switch { Quality.Low => 0, Quality.Medium => 55, _ => 90 };
+        PlantView.SetDetail(quality switch { Quality.Low => 220, Quality.Medium => 330, _ => 520 });
+    }
+
+    /// <param name="model">The track to show.</param>
+    /// <param name="plants">Its trees, from <see cref="PlantView.Arrange"/>.</param>
+    public void Display(TrackModel model, IReadOnlyList<(Vector3 Middle, Aabb Box, float[] Data)> plants)
+    {
+        if (_plants.GetParent() is null)
+        {
+            AddChild(_plants);
+            AddChild(_grass);
+        }
+
+        _plants.Show(plants);
+        _grass.SetModel(model);
+        ShowForestFloor(model.Planting.Forest);
+        foreach (var child in GetChildren().Where(c => c is not (PlantView or GrassView)))
         {
             RemoveChild(child);
             child.QueueFree();
@@ -105,6 +126,16 @@ public partial class TrackView : Node3D
         {
             _numbers.AddChild(NumberSign(model, corner));
         }
+    }
+
+    private void ShowForestFloor(ForestMap forest)
+    {
+        byte[] cover = [.. forest.Floor().Select(f => (byte)(f * 255))];
+        var image = Image.CreateFromData(forest.CellsX, forest.CellsY, false, Image.Format.R8, cover);
+        _land.SetShaderParameter("forest", ImageTexture.CreateFromImage(image));
+        const float Cell = (float)ForestMap.Cell;
+        _land.SetShaderParameter("forest_area", new Vector4(
+            (float)forest.Left - (Cell / 2), (float)forest.Top - (Cell / 2), 1 / (forest.CellsX * Cell), 1 / (forest.CellsY * Cell)));
     }
 
     private static Label3D NumberSign(TrackModel model, CornerInfo corner)

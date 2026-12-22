@@ -45,14 +45,15 @@ public partial class Daylight : Node3D
     {
         var look = time switch
         {
-            TimeOfDay.Evening => new Look("evening", 0.6001f, 11, new Color(1, 0.8f, 0.52f), 3.0f, new Color(0.95f, 0.86f, 0.72f), 0.8f, 0.00016f, 0.6f),
-            TimeOfDay.Overcast => new Look("overcast", 0.6612f, 50, new Color(0.93f, 0.96f, 1), 0.35f, new Color(0.68f, 0.72f, 0.8f), 0.72f, 0.00028f, 8),
-            _ => new Look("midday", 0.5952f, 47.9f, new Color(1, 0.98f, 0.91f), 1.75f, new Color(0.46f, 0.52f, 0.62f), 0.92f, 0.00012f, 0.5f),
+            TimeOfDay.Evening => new Look("evening", 0.6001f, 11, new Color(1, 0.8f, 0.52f), 3.0f, new Color(0.95f, 0.86f, 0.72f), 0.8f, 0.00007f, 0.6f),
+            TimeOfDay.Overcast => new Look("overcast", 0.6612f, 50, new Color(0.93f, 0.96f, 1), 0.35f, new Color(0.68f, 0.72f, 0.8f), 0.72f, 0.00016f, 8),
+            _ => new Look("midday", 0.5952f, 47.9f, new Color(1, 0.98f, 0.91f), 1.75f, new Color(0.46f, 0.52f, 0.62f), 0.92f, 0.00007f, 0.5f),
         };
         _panorama.Panorama = GD.Load<Texture2D>($"res://Assets/skies/{look.Sky}.hdr");
         float around = look.Across * Mathf.Tau, up = Mathf.DegToRad(look.Height);
         var towards = new Vector3(Mathf.Sin(around) * Mathf.Cos(up), Mathf.Sin(up), -Mathf.Cos(around) * Mathf.Cos(up));
         _sun.Basis = Basis.LookingAt(-towards);
+        PlantView.SetSun(towards);
         _sun.LightColor = look.Colour;
         _sun.LightEnergy = look.Strength;
         _sun.LightAngularDistance = look.Softness;
@@ -67,12 +68,12 @@ public partial class Daylight : Node3D
         _sun.DirectionalShadowMode = quality == Quality.High
             ? DirectionalLight3D.ShadowMode.Parallel4Splits
             : DirectionalLight3D.ShadowMode.Parallel2Splits;
-        _sun.DirectionalShadowMaxDistance = quality == Quality.High ? 700 : 300;
+        _sun.DirectionalShadowMaxDistance = quality == Quality.High ? 420 : 220;
         _environment.SsaoEnabled = quality != Quality.Low;
         _environment.GlowEnabled = quality != Quality.Low;
         _environment.GlowIntensity = 0.35f;
         _environment.GlowBloom = 0.02f;
-        RenderingServer.DirectionalShadowAtlasSetSize(quality == Quality.High ? 8192 : 4096, true);
+        RenderingServer.DirectionalShadowAtlasSetSize(quality == Quality.High ? 4096 : 3072, true);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(
             quality == Quality.High ? RenderingServer.ShadowQuality.SoftMedium : RenderingServer.ShadowQuality.SoftLow);
         RenderingServer.EnvironmentSetSsaoQuality(

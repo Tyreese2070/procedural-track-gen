@@ -15,6 +15,18 @@
 
 The skies had their sun dimmed by `tools/blender/prepare_skies.py`, because the game adds its own sunlight.
 
+**Plants**, also from Poly Haven (CC0), photographed from 32 directions by `tools/blender/photograph_plants.py` and `photograph_grass.py`:
+
+| File | Original |
+|---|---|
+| plants/fir_a, fir_b | fir_tree_01 |
+| plants/young_fir_a, young_fir_b | fir_sapling_medium |
+| plants/broadleaf_a | jacaranda_tree |
+| plants/broadleaf_b | island_tree_01 |
+| plants/broadleaf_c | tree_small_02 |
+| plants/bush_a, bush_b | searsia_lucida |
+| plants/grass | grass_medium_01 |
+
 **Car:** our own Blender model, exported by `tools/blender/export_car.py`. The team and brand names on it are made up.
 
 These files are stored with Git LFS. Run `git lfs install` once, then `git lfs pull`, if they show up as tiny text files.

@@ -29,8 +29,8 @@ void fragment() {
 	float away = length(VERTEX), along = wear.w, across = UV.x, width = UV.x + UV.y;
 	float close = 1.0 - smoothstep(15.0, 90.0, away);
 	vec2 at = world.xz / 2.2, wide = TURN * world.xz / 7.3;
-	float grain = mix(1.0, detail(texture(asphalt_colour, at).rgb, 0.055), 0.75);
-	grain *= mix(1.0, detail(texture(asphalt_colour, wide).rgb, 0.055), 0.35);
+	float grain = mix(1.0, detail(texture(asphalt_colour, at).rgb, 0.050), 0.75);
+	grain *= mix(1.0, detail(texture(asphalt_colour, wide).rgb, 0.050), 0.35);
 
 	// Laid in stretches of slightly different age, in two passes that meet in a seam.
 	float stretch = along / 170.0;
