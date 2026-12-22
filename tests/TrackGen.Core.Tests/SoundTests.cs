@@ -35,6 +35,19 @@ public class SoundTests(ITestOutputHelper output)
         Assert.InRange(Loudness(off) / Loudness(on), 0.35, 1.1);
     }
 
+    /// <summary>Static has no rhythm. An engine repeats itself every two turns, even while it crackles.</summary>
+    [Theory]
+    [InlineData(11000, 0)]
+    [InlineData(8000, 0)]
+    [InlineData(10000, 0.35)]
+    public void BrakingSoundsLikeAnEngineAndNotLikeStatic(double revs, double sliding)
+    {
+        double on = Rhythm(Play(Flat with { Revs = revs, Whine = 0 }, 2), revs);
+        double off = Rhythm(Play(Braking with { Revs = revs, Whine = 0, Sliding = sliding }, 2), revs);
+        output.WriteLine($"{revs} revs, sliding {sliding}: rhythm {on:F2} on the throttle, {off:F2} braking");
+        Assert.True(off > 0.45);
+    }
+
     [Fact]
     public void NeverClipsAndFallsSilent()
     {
@@ -98,6 +111,26 @@ public class SoundTests(ITestOutputHelper output)
         var samples = new float[(int)(seconds * CarSound.Rate)];
         sound.Render(samples);
         return samples;
+    }
+
+    /// <summary>How alike the sound is to itself one engine cycle later: near 1 for a steady note, near 0 for noise.</summary>
+    private static double Rhythm(float[] samples, double revs)
+    {
+        double best = 0, cycle = CarSound.Rate * 120 / revs;
+        for (int lag = (int)cycle - 2; lag <= (int)cycle + 3; lag++)
+        {
+            double both = 0, first = 0, second = 0;
+            for (int i = 0; i + lag < samples.Length; i++)
+            {
+                both += samples[i] * samples[i + lag];
+                first += samples[i] * samples[i];
+                second += samples[i + lag] * samples[i + lag];
+            }
+
+            best = Math.Max(best, both / Math.Sqrt(first * second));
+        }
+
+        return best;
     }
 
     private static double Loudness(float[] samples) => Math.Sqrt(samples.Average(v => (double)v * v));

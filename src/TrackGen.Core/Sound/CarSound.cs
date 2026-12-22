@@ -21,7 +21,7 @@ public readonly record struct SoundInput(
     public static SoundInput From(Car car, double exhaust, double whine)
     {
         var (state, feel) = (car.State, car.Feel);
-        double sliding = Math.Max(Math.Max(feel.FrontSlip, feel.RearSlip) - 0.75, Math.Max(feel.BrakeSlip, feel.WheelSpin) * 0.5);
+        double sliding = Math.Max(Math.Max(feel.FrontSlip, feel.RearSlip) - 0.75, (Math.Max(feel.BrakeSlip, feel.WheelSpin) - 0.4) * 0.6);
         return new SoundInput(
             state.Revs, state.Throttle, state.Brake, state.Gear, state.Speed, Math.Clamp(sliding, 0, 1), feel.OffRoad, exhaust, whine,
             Math.Max(feel.KerbLeft, feel.KerbRight), feel.Scrape);
@@ -47,12 +47,12 @@ public sealed class CarSound
     private const double WhineOrder = 9.2; // whine cycles for each turn of the engine
 
     private readonly Lock _gate = new();
-    private readonly double[] _tone = new double[6];
+    private readonly double[] _tone = new double[8];
     private readonly Resonance _pipeLow = new(290, 1.6);
     private readonly Resonance _pipeMiddle = new(820, 2.2);
     private readonly Resonance _pipeHigh = new(2100, 2.5);
     private readonly Resonance _bangLow = new(170, 1.3);
-    private readonly Resonance _bangHigh = new(1350, 1.4);
+    private readonly Resonance _bangHigh = new(760, 2.4);
     private readonly Resonance _squeal = new(980, 9);
     private readonly Resonance _wind = new(420, 0.6);
 
@@ -77,6 +77,7 @@ public sealed class CarSound
     private double _bang;
     private double _bangSharp;
     private double _rumble;
+    private double _waver;
     private int _gear;
     private double _cut;
     private double _volley;
@@ -149,15 +150,15 @@ public sealed class CarSound
     /// <summary>One cylinder firing. On the overrun most are weak, and now and then one bangs in the exhaust.</summary>
     private void Fire(double cylinder)
     {
-        double jitter = 1 + (0.12 * Noise());
-        _pulse += cylinder * jitter * (0.3 + (0.7 * _throttle) + (0.1 * _overrun));
+        double jitter = 1 + ((0.12 + (0.16 * _overrun)) * Noise());
+        _pulse += cylinder * jitter * (0.3 + (0.7 * _throttle) + (0.3 * _overrun));
 
-        // About 55 bangs a second under braking, and a tight volley on a gear change.
-        double firings = _revs / 60 * 3, each = ((_overrun * 55) + (_volley > 0 ? 130 : 0)) / firings;
+        // Few enough bangs to hear each one, and a tight volley on a gear change. Many more would blur into static.
+        double firings = _revs / 60 * 3, each = ((_overrun * 15) + (_volley > 0 ? 45 : 0)) / firings;
         if ((Noise() + 1) / 2 < each)
         {
             double size = (Noise() + 1) / 2;
-            size = 0.35 + (1.15 * size * size * size); // mostly small, a few big
+            size = 0.4 + (1.1 * size * size * size); // mostly small, a few big
             _bang = Math.Max(_bang, size);
             _bangSharp = Math.Max(_bangSharp, size);
         }
@@ -172,10 +173,10 @@ public sealed class CarSound
         double push = _pulseSoft - _steady;
         double note = (push * 0.35) + (_pipeLow.Next(push) * 0.75) + (_pipeMiddle.Next(push) * 0.6) + (_pipeHigh.Next(push) * 0.35 * _throttle);
 
-        // A bang is a burst of noise: a sharp crack on top of a duller thud.
-        _bang *= 1 - (1 / (Rate * 0.006));
-        _bangSharp *= 1 - (1 / (Rate * 0.0013));
-        double thud = _bangLow.Next(noise * _bang) * 3.6, crack = (_bangHigh.Next(noise * _bang) * 2.3) + (noise * _bangSharp * 0.8);
+        // A bang is a push that makes the exhaust ring: a thud, a higher pop, and only a touch of noise for the edge.
+        _bang *= 1 - (1 / (Rate * 0.0009));
+        _bangSharp *= 1 - (1 / (Rate * 0.0008));
+        double thud = _bangLow.Next(_bang) * 0.8, crack = (_bangHigh.Next(_bang) * 1.1) + (noise * _bangSharp * 0.12);
         return (note * 1.25) + thud + crack;
     }
 
@@ -193,7 +194,12 @@ public sealed class CarSound
     {
         double fast = Math.Min(1, _speed / 90), moving = Math.Min(1, _speed / 10);
         double wind = _wind.Next(noise) * 0.16 * fast * fast;
-        double tyres = _squeal.Next(noise) * 0.9 * _sliding * moving;
+
+        // Rubber sings at a wavering pitch, with a little roughness.
+        _waver += (noise - _waver) * 0.0009;
+        double pitch = 620 + (180 * _sliding) + (_waver * 2200);
+        double sing = Tone(6, pitch) + (0.5 * Tone(7, pitch * 1.52));
+        double tyres = ((sing * 0.035) + (_squeal.Next(noise) * 0.16)) * _sliding * moving;
         _rumble += (noise - _rumble) * 0.02;
         double kerb = _kerb > 0.001 ? (Math.Max(0, Tone(5, Math.Clamp(_speed / 0.9, 8, 110))) * noise * 0.3 + (_rumble * 1.5)) * Math.Sqrt(_kerb) : 0;
         double scrape = (noise - _rumble) * 0.22 * _scrape;

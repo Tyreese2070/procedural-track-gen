@@ -1,6 +1,7 @@
 using System.Globalization;
 using Godot;
 using TrackGen.Core.Generation;
+using TrackGen.Core.Land;
 using TrackGen.Core.Storage;
 using TrackGen.Core.Track;
 
@@ -21,6 +22,7 @@ public partial class ControlPanel : PanelContainer
     private readonly HSlider _speed;
     private readonly HSlider _straights;
     private readonly HSlider _elevation;
+    private OptionButton? _terrain;
     private readonly Button _spa;
     private readonly Button _save;
     private readonly Button _edit;
@@ -75,6 +77,10 @@ public partial class ControlPanel : PanelContainer
 
     public event Action<Quality>? QualityChanged;
 
+    public event Action<Terrain>? TerrainChanged;
+
+    public event Action<TimeOfDay>? TimeChanged;
+
     public event Action<bool>? RumbleToggled;
 
     public event Action<bool>? TriggersToggled;
@@ -89,6 +95,12 @@ public partial class ControlPanel : PanelContainer
 
     public TrackWeights Weights => new(Math.Round(_length.Value, 1), (int)_corners.Value, _speed.Value, _straights.Value, _elevation.Value);
 
+    /// <summary>Shows another choice without announcing a change.</summary>
+    public Terrain Terrain
+    {
+        set => _terrain?.Selected = (int)value;
+    }
+
     /// <summary>There is an automatically saved edit to go back to.</summary>
     public bool HasLastEdit
     {
@@ -97,7 +109,7 @@ public partial class ControlPanel : PanelContainer
 
     public void SetBusy(bool busy) => _busy.Modulate = busy ? Colors.White : Colors.Transparent;
 
-    public void Build(Quality quality, bool hasSpa, bool rumble, bool triggers, double loudness)
+    public void Build(Quality quality, TimeOfDay time, Terrain terrain, bool hasSpa, bool rumble, bool triggers, double loudness)
     {
         var seedRow = new HBoxContainer();
         seedRow.AddChild(Ui.Text("Seed"));
@@ -137,6 +149,10 @@ public partial class ControlPanel : PanelContainer
         _rows.AddChild(_note);
         _rows.AddChild(new HSeparator());
         _rows.AddChild(Ui.Choice("Road colour", RoadColour.Tarmac, c => ColourChanged?.Invoke(c)));
+        var around = Ui.Choice("Terrain", terrain, t => TerrainChanged?.Invoke(t));
+        _terrain = around.GetChildren().OfType<OptionButton>().Single();
+        _rows.AddChild(around);
+        _rows.AddChild(Ui.Choice("Time of day", time, t => TimeChanged?.Invoke(t)));
         _rows.AddChild(Ui.Choice("Graphics", quality, q => QualityChanged?.Invoke(q)));
         _rows.AddChild(Ui.Slider("Sound", loudness, 0, 1, 0.05, v => LoudnessChanged?.Invoke(v)));
         _rows.AddChild(Ui.Pair(

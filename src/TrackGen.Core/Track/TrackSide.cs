@@ -50,6 +50,9 @@ public sealed record PitLane(int Side, double Start, double End, double Offset)
     /// <summary>True on the straight part, where the speed limit applies and the pit wall stands.</summary>
     public bool Limited(double distance) => distance > Start + Ramp && distance < End - Ramp;
 
+    /// <summary>True where garages may stand, with tarmac up to their doors.</summary>
+    public bool HasGarage(double distance) => distance > Start + Ramp + 10 && distance < End - Ramp - 10;
+
     /// <summary>Distance from the centreline to the middle of the lane, or null where there is no lane.</summary>
     public double? At(double distance)
     {

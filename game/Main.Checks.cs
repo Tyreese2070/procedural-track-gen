@@ -6,7 +6,8 @@ namespace TrackGen.Game;
 
 /// <summary>
 /// Automated checks from the command line, after "--":
-/// --seed=1 --spa --quality=high --view=corner:3 (or ride, or at:250:9) --colour=speed --screenshot=C:/file.png --benchmark --controls
+/// --seed=1 --spa --quality=high --view=corner:3 (or ride, at:250:9, prop:Truck:0:-20:5) --colour=speed --screenshot=C:/file.png --benchmark --controls
+/// --time=evening picks the light, --terrain=beach the surroundings, --clean hides everything but the scene
 /// --edit=4 selects a corner, --edit=draw opens the drawing page, --editing checks all the editing tools
 /// </summary>
 public partial class Main
@@ -28,6 +29,13 @@ public partial class Main
             _view.SetColour(Enum.Parse<RoadColour>(colour, ignoreCase: true));
         }
 
+        if (args.ContainsKey("clean"))
+        {
+            _screen.Visible = false;
+            _view.ShowLine(false);
+            _view.ShowNumbers(false);
+        }
+
         string view = args.GetValueOrDefault("view", "");
         if (view.StartsWith("corner:", StringComparison.Ordinal))
         {
@@ -45,6 +53,36 @@ public partial class Main
             var eye = _view.Model.OnRacingLine(from, above);
             _camera.ProcessMode = ProcessModeEnum.Disabled;
             _camera.LookAtFromPosition(eye, _view.Model.OnRacingLine(from + 45, 0));
+        }
+
+        else if (view.StartsWith("prop:", StringComparison.Ordinal))
+        {
+            // --view=prop:Grandstand:2:-25:6 looks at the third grandstand from 25 metres in front of it and 6 metres up.
+            string[] parts = view.Split(':');
+            var prop = _view.Model.Trackside.Props.Where(p => $"{p.Kind}" == parts[1]).ElementAt(int.Parse(parts[2]));
+            var (x, y) = prop.At(6 / prop.ScaleX, double.Parse(parts[3]) / prop.ScaleY);
+            _camera.ProcessMode = ProcessModeEnum.Disabled;
+            _camera.LookAtFromPosition(TrackView.ToGodot(x, y, prop.Z + double.Parse(parts[4])), TrackView.ToGodot(prop.X, prop.Y, prop.Z + 2));
+        }
+
+        else if (view == "sea" && _view.Model.Meshes.FirstOrDefault(m => m.Kind == MeshKind.Sea) is { } sea)
+        {
+            var near = (TrackView.ToGodot(sea.Positions[0], sea.Positions[1], sea.Positions[2]) + TrackView.ToGodot(sea.Positions[3], sea.Positions[4], sea.Positions[5])) / 2;
+            var far = (TrackView.ToGodot(sea.Positions[6], sea.Positions[7], sea.Positions[8]) + TrackView.ToGodot(sea.Positions[9], sea.Positions[10], sea.Positions[11])) / 2;
+            var away = (far - near).Normalized();
+            _camera.ProcessMode = ProcessModeEnum.Disabled;
+            var eye = near - (away * 20);
+            eye.Y = (float)_view.Model.Ground.Height(eye.X, eye.Z) + 14;
+            _camera.LookAtFromPosition(eye, near + (away * 260) + (away.Cross(Vector3.Up) * 260));
+        }
+
+        else if (view.StartsWith("car:", StringComparison.Ordinal))
+        {
+            // --view=car:-3:1:2 looks at the car from 3 metres to its left, 1 up and 2 behind.
+            float[] from = [.. view.Split(':').Skip(1).Select(float.Parse)];
+            await Frames(2);
+            _camera.ProcessMode = ProcessModeEnum.Disabled;
+            _camera.LookAtFromPosition(_car.GlobalTransform * new Vector3(from[0], from[1], from[2]), _car.GlobalTransform * new Vector3(0, 0.45f, 0));
         }
 
         if (args.TryGetValue("edit", out string? corner))
@@ -88,6 +126,13 @@ public partial class Main
             _camera.ToggleRide();
             await Measure("ride");
             _camera.ToggleRide();
+            _drive.Automatic = true;
+            _drive.Begin(_view.Model);
+            _drive.NextView();
+            _drive.NextView();
+            await Measure("cockpit");
+            _drive.End();
+            _camera.MakeCurrent();
             NewTrack();
             await Measure("new track");
         }

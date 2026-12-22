@@ -96,6 +96,15 @@ Saved tracks are `.track` files. The program suggests a `Track Generator` folder
 
 Generated tracks also vary in width and have banked corners. Real Spa keeps its surveyed widths, and has no banking or pit lane.
 
+## Graphics
+
+- **Terrain** in the side panel: forest, desert, beach or city. It only changes the surroundings, never the track, and is saved with it.
+- **Time of day** in the side panel: midday, evening or overcast. It only changes the look.
+- **Graphics** sets shadows, smoothing and detail. It never changes the track or the driving.
+- Textures, skies and the car model are in `game/Assets`, stored with Git LFS. Credits are in `game/Assets/SOURCES.md`.
+- On a new computer, run `git lfs install` once before cloning. If the car or textures are missing, run `git lfs pull`.
+- The scripts in `tools/blender` rebuild the car and skies from their source files.
+
 ## Data credits for `concept/spa.js` and `game/data/spa.json`
 
 - Centreline and widths: [TUM racetrack-database](https://github.com/TUMFTM/racetrack-database) (LGPL-3.0)

@@ -19,6 +19,13 @@ public static partial class TrackMeshBuilder
         var curve = new TrackCurve(track);
         var ground = new GroundModel(track, curve);
         var beside = new CrossSection(track, curve, ground);
+        var scenery = Task.Run(
+            () =>
+            {
+                var built = Scenery.Trackside.Create(track, curve, ground, beside, cancel);
+                return (Built: built, Plants: Scenery.Planting.Create(track, curve, ground, beside, built, cancel));
+            },
+            cancel);
         var meshes = new List<MeshData>();
         int chunks = Math.Max(1, Maths.Round(track.Length / ChunkLength));
         var pieces = new MeshData[chunks][];
@@ -35,10 +42,32 @@ public static partial class TrackMeshBuilder
         });
         meshes.AddRange(pieces.SelectMany(p => p));
         meshes.Add(Paint(track, curve, beside));
-        AddPitBuildings(meshes, track, curve, beside);
+        AddPitWall(meshes, track, curve, beside);
         cancel.ThrowIfCancellationRequested();
         AddLand(meshes, track, ground, beside, cancel);
-        return new TrackModel(track, curve, ground, beside, meshes);
+        var (trackside, planting) = scenery.GetAwaiter().GetResult();
+        if (trackside.Garages is { } garages)
+        {
+            string walls = garages.Side > 0 ? "WALL_R" : "WALL_L";
+            meshes = [.. meshes.Select(m => m.Name.StartsWith(walls, StringComparison.Ordinal) ? Without(m, garages.From, garages.To) : m)];
+        }
+
+        meshes.AddRange(trackside.Meshes);
+        if (ground.Around.SeaLevel is { } sea)
+        {
+            var corners = ground.Around.Water();
+            float[] at = [.. corners.SelectMany(c => (float[])[(float)c.X, (float)c.Y, (float)sea])], up = [.. corners.SelectMany(_ => (float[])[0, 0, 1])];
+            meshes.Add(new MeshData(MeshKind.Sea, "SEA", at, up, [], [], [0, 1, 2, 1, 3, 2]));
+        }
+
+        return new TrackModel(track, curve, ground, beside, meshes, planting, trackside);
+    }
+
+    /// <summary>Cuts a stretch of the lap out of a wall.</summary>
+    private static MeshData Without(MeshData wall, double from, double to)
+    {
+        bool Inside(int vertex) => wall.Edges[vertex * 2] >= from && wall.Edges[vertex * 2] <= to;
+        return wall with { Indices = [.. wall.Indices.Chunk(3).Where(t => !t.All(Inside)).SelectMany(t => t)] };
     }
 
     private static MeshData Road(Circuit track, TrackCurve curve, double from, double to, string name)
@@ -46,19 +75,38 @@ public static partial class TrackMeshBuilder
         const int Columns = 8;
         int rows = Math.Max(1, (int)Math.Ceiling((to - from) / RoadStep));
         var strip = new StripBuilder(rows + 1, Columns + 1);
+        var wear = new List<float>((rows + 1) * (Columns + 1) * 4);
         for (int r = 0; r <= rows; r++)
         {
             double s = from + ((to - from) * r / rows);
             var p = curve.At(s);
+            var (work, braking) = TyreWork(track, curve, s);
             double speed = curve.Read(track.Speed, s), width = p.WidthLeft + p.WidthRight;
             for (int c = 0; c <= Columns; c++)
             {
                 double across = width * c / Columns;
                 strip.Add(p, across - p.WidthLeft, p.HeightAcross(across - p.WidthLeft), RoadSlope(p), across, width - across, speed, p.Grade);
+                wear.AddRange([(float)(p.WidthLeft + curve.Read(track.LineOffset, s)), work, braking, (float)s]);
             }
         }
 
-        return strip.Build(MeshKind.Road, name);
+        return strip.Build(MeshKind.Road, name) with { Wear = [.. wear] };
+    }
+
+    /// <summary>How hard tyres work and cars brake around here, from 0 to 1. Averaged, because rubber builds up gradually.</summary>
+    private static (float Work, float Braking) TyreWork(Circuit track, TrackCurve curve, double s)
+    {
+        const double Hard = 38;
+        const int Reach = 4;
+        double work = 0, braking = 0;
+        for (int i = -Reach; i <= Reach; i++)
+        {
+            double at = s + (i * 8), speed = curve.Read(track.Speed, at), push = curve.Read(track.Acceleration, at);
+            work += Math.Min(1, Maths.Hypot(speed * speed * curve.Read(track.LineCurvature, at), push) / Hard);
+            braking += Math.Clamp(-push / Hard, 0, 1);
+        }
+
+        return ((float)(work / ((2 * Reach) + 1)), (float)(braking / ((2 * Reach) + 1)));
     }
 
     private static (double X, double Y) RoadSlope(in TrackPoint p) =>
@@ -108,7 +156,7 @@ public static partial class TrackMeshBuilder
 
         // One row of coarse cells dips under the detailed land, which hides any cracks along the join.
         bool Within(double x, double y, double inset) => x > x0 + inset && x < x1 - inset && y > y0 + inset && y < y1 - inset;
-        coarse.Fill((x, y) => track.NaturalGround(x, y) - (Within(x, y, 1) ? 4 : 0), cancel);
+        coarse.Fill((x, y) => ground.Around.Height(x, y) - (Within(x, y, 1) ? 4 : 0), cancel);
         meshes.Add(coarse.Chunk(MeshKind.Horizon, "HORIZON", 0, 0, int.MaxValue, c =>
             Within(c.X, c.Y, HorizonCell - 1) && Within(c.X + HorizonCell, c.Y + HorizonCell, HorizonCell - 1)));
     }

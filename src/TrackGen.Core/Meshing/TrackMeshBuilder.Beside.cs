@@ -129,8 +129,8 @@ public static partial class TrackMeshBuilder
         return Join(MeshKind.Paint, "PAINT", pieces);
     }
 
-    /// <summary>The wall between pit lane and track, and one long, simple garage building.</summary>
-    private static void AddPitBuildings(List<MeshData> meshes, Circuit track, TrackCurve curve, CrossSection beside)
+    /// <summary>The wall between pit lane and track.</summary>
+    private static void AddPitWall(List<MeshData> meshes, Circuit track, TrackCurve curve, CrossSection beside)
     {
         if (track.Pit is not { } pit)
         {
@@ -149,33 +149,6 @@ public static partial class TrackMeshBuilder
         }
 
         meshes.Add(wall.Build("WALL_PIT"));
-
-        // As deep as fits without coming near another part of the lap.
-        double[] barrier = pit.Side > 0 ? track.Right.Wall : track.Left.Wall;
-        double begin = from + 10, finish = to - 10;
-        double Front(double s) => curve.Read(barrier, s) + WallThickness;
-        double depth = new[] { 11.0, 7, 4 }.FirstOrDefault(d => Enumerable.Range(0, 41).All(k =>
-        {
-            double s = Maths.Mix(begin, finish, k / 40.0), across = pit.Side * (Front(s) + d);
-            var p = curve.At(s);
-            double x = p.X + (p.NormalX * across), y = p.Y + (p.NormalY * across), clear = Front(s) + d - 1;
-            return Enumerable.Range(0, track.Count).All(i => Maths.Hypot(track.X[i] - x, track.Y[i] - y) > Math.Min(clear, 22));
-        }));
-        if (depth == 0)
-        {
-            return;
-        }
-
-        rows = (int)Math.Ceiling((finish - begin) / 6) + 1;
-        var building = new WallBuilder(rows, pit.Side, height: 5.5, thickness: depth, closed: true);
-        for (int r = 0; r < rows; r++)
-        {
-            double s = Maths.Mix(begin, finish, r / (rows - 1.0));
-            var p = curve.At(s);
-            building.Add(p, Front(s), beside.HeightBeyond(p, s, pit.Side, Front(s) - Half(p)), s, 0);
-        }
-
-        meshes.Add(building.Build("GARAGES", MeshKind.Garage));
     }
 
     private static MeshData Join(MeshKind kind, string name, IReadOnlyList<MeshData> pieces)
@@ -196,10 +169,7 @@ public static partial class TrackMeshBuilder
     /// <summary>A wall along the lap with a front, a flat top and a back.</summary>
     /// <param name="rows">Points along the wall.</param>
     /// <param name="side">1 when it stands on the driver's right, -1 on the left.</param>
-    /// <param name="height">Metres above its foot.</param>
-    /// <param name="thickness">Metres from front to back.</param>
-    /// <param name="closed">Also cover the two ends, for a building.</param>
-    private sealed class WallBuilder(int rows, int side, double height = WallHeight, double thickness = WallThickness, bool closed = false)
+    private sealed class WallBuilder(int rows, int side)
     {
         private readonly List<float> _positions = [];
         private readonly List<float> _normals = [];
@@ -210,28 +180,28 @@ public static partial class TrackMeshBuilder
 
         public void Add(in TrackPoint p, double offset, double foot, double along, double kind, double? thinner = null)
         {
-            double back = thinner ?? thickness;
+            double back = thinner ?? WallThickness;
             _stands[_row++] = offset < TrackSide.NoWall;
             offset = Math.Min(offset, TrackSide.NoWall);
 
             // Front, top and back each get their own corners, because they face different ways.
             (double Across, double Up, double Out, double Rise)[] corners =
             [
-                (0, -0.6, -1, 0), (0, height, -1, 0),
-                (0, height, 0, 1), (back, height, 0, 1),
-                (back, height, 1, 0), (back, -0.6, 1, 0),
+                (0, -0.6, -1, 0), (0, WallHeight, -1, 0),
+                (0, WallHeight, 0, 1), (back, WallHeight, 0, 1),
+                (back, WallHeight, 1, 0), (back, -0.6, 1, 0),
             ];
             foreach (var (across, up, facing, rise) in side > 0 ? corners : corners.Reverse())
             {
                 double at = side * (offset + across), face = side * facing;
                 _positions.AddRange([(float)(p.X + (p.NormalX * at)), (float)(p.Y + (p.NormalY * at)), (float)(foot + up)]);
                 _normals.AddRange([(float)(p.NormalX * face), (float)(p.NormalY * face), (float)rise]);
-                _edges.AddRange([(float)along, (float)(rise > 0 ? height + across : up)]);
+                _edges.AddRange([(float)along, (float)(rise > 0 ? WallHeight + across : up)]);
                 _data.AddRange([(float)kind, (float)rise]);
             }
         }
 
-        public MeshData Build(string name, MeshKind kind = MeshKind.Barrier)
+        public MeshData Build(string name)
         {
             const int Columns = 6;
             var indices = new List<int>();
@@ -244,15 +214,7 @@ public static partial class TrackMeshBuilder
                 }
             }
 
-            if (closed)
-            {
-                foreach (int first in (ReadOnlySpan<int>)[0, (rows - 1) * Columns])
-                {
-                    indices.AddRange([first, first + 1, first + 5, first + 1, first + 4, first + 5]);
-                }
-            }
-
-            return new MeshData(kind, name, [.. _positions], [.. _normals], [.. _edges], [.. _data], [.. indices]);
+            return new MeshData(MeshKind.Barrier, name, [.. _positions], [.. _normals], [.. _edges], [.. _data], [.. indices]);
         }
     }
 }

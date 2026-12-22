@@ -169,6 +169,9 @@ public sealed class Circuit
     /// <summary>The generated hills, or null for surveyed circuits.</summary>
     public LandShape? Land { get; internal set; }
 
+    /// <summary>What surrounds the circuit. Only changes what is seen, never the road.</summary>
+    public Terrain Terrain { get; set; }
+
     /// <summary>Untouched land height at any point, on the same scale as <see cref="Z"/>.</summary>
     public Func<double, double, double> NaturalGround { get; internal set; } = (_, _) => 0;
 
