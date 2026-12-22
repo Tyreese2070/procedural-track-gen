@@ -98,6 +98,7 @@ Generated tracks also vary in width and have banked corners. Real Spa keeps its 
 
 ## Graphics
 
+- **Terrain** in the side panel: forest, desert, beach or city. It only changes the surroundings, never the track, and is saved with it.
 - **Time of day** in the side panel: midday, evening or overcast. It only changes the look.
 - **Graphics** sets shadows, smoothing and detail. It never changes the track or the driving.
 - Textures, skies and the car model are in `game/Assets`, stored with Git LFS. Credits are in `game/Assets/SOURCES.md`.

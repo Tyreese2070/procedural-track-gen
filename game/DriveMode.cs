@@ -96,7 +96,7 @@ public partial class DriveMode : Node3D
     {
         Active = false;
         QuietController();
-        _body.Steer(0);
+        _body.Rest();
     }
 
     /// <summary>Back to the grid.</summary>
@@ -161,6 +161,7 @@ public partial class DriveMode : Node3D
         _body.GlobalTransform = pose;
         _body.Roll(Paused ? 0 : _car.State.Forward * delta);
         _body.Steer((float)_car.State.Steer);
+        _body.Show(_view == View.Cockpit, _car.State, Timer);
         MoveCamera(pose, (float)delta);
     }
 

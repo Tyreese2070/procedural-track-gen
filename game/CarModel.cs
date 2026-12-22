@@ -1,5 +1,6 @@
 using Godot;
 using TrackGen.Core.Meshing;
+using TrackGen.Core.Vehicle;
 
 namespace TrackGen.Game;
 
@@ -17,7 +18,16 @@ public partial class CarModel : Node3D
     private static readonly Vector3 _column = new Vector3(0, 0.375f, 0.927f).Normalized();
 
     private readonly List<(Node3D Wheel, Node3D Upright, bool Front)> _corners = [];
+    // Blender's parts face the other way, so each keeps this half turn under any other.
+    private static readonly Basis _rest = new(Vector3.Up, Mathf.Pi);
+
     private readonly Node3D _steeringWheel;
+    private readonly Driver _driver = new();
+    private readonly WheelScreen _screen = new();
+    private readonly SubViewport _screenView = new() { Size = WheelScreen.Pixels, Disable3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once };
+    private readonly Camera3D _behind = new() { Near = 0.1f, Far = 450, Fov = 20, Current = true, CullMask = 1 };
+    private readonly SubViewport _mirrorView = new() { Size = new Vector2I(640, 104), UseHdr2D = true, MeshLodThreshold = 4, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled };
+    private readonly Node3D _mirrors = new() { Visible = false };
     private float _steer;
     private float _roll;
 
@@ -30,6 +40,50 @@ public partial class CarModel : Node3D
         {
             _corners.Add((model.GetNode<Node3D>($"Wheel_{corner}"), model.GetNode<Node3D>($"Upright_{corner}"), corner[0] == 'F'));
         }
+
+        AddChild(_driver);
+        AddScreen();
+        AddMirrors();
+        Turn();
+    }
+
+    /// <summary>False on low graphics, where the mirrors only reflect the sky.</summary>
+    public bool RealMirrors { get; set; }
+
+    /// <summary>How the mirrors' view is lit. Without the finishing touches, which the main view adds afterwards.</summary>
+    public Godot.Environment MirrorLight
+    {
+        set => _behind.Environment = value;
+    }
+
+    /// <summary>Call every frame while driving.</summary>
+    /// <param name="cockpit">The camera is the driver's own eyes.</param>
+    /// <param name="state">What the car is doing.</param>
+    /// <param name="timer">Lap times, for the steering wheel's screen.</param>
+    public void Show(bool cockpit, in CarState state, LapTimer? timer)
+    {
+        _driver.HelmetShown = !cockpit;
+        bool mirrors = cockpit && RealMirrors;
+        _mirrors.Visible = mirrors;
+        _mirrorView.RenderTargetUpdateMode = mirrors ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
+        if (mirrors)
+        {
+            // Just behind the rear wing, looking back.
+            _behind.GlobalTransform = GlobalTransform * new Transform3D(new Basis(Vector3.Up, Mathf.Pi), new Vector3(0, 1, 3));
+        }
+
+        if (cockpit)
+        {
+            _screen.Set(state, timer);
+            _screenView.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+        }
+    }
+
+    /// <summary>The car is no longer driven.</summary>
+    public void Rest()
+    {
+        Steer(0);
+        Show(false, default, null);
     }
 
     /// <summary>Stands the car on the racing line, with both axles on the road.</summary>
@@ -59,10 +113,53 @@ public partial class CarModel : Node3D
         foreach (var (wheel, upright, front) in _corners)
         {
             var aim = new Basis(Vector3.Up, front ? -_steer : 0);
-            upright.Basis = aim;
-            wheel.Basis = aim * new Basis(Vector3.Right, -_roll);
+            upright.Basis = aim * _rest;
+            wheel.Basis = aim * new Basis(Vector3.Right, -_roll) * _rest;
         }
 
-        _steeringWheel.Basis = new Basis(_column, -Math.Clamp(_steer * 6, -WheelLock, WheelLock));
+        var turned = new Basis(_column, -Math.Clamp(_steer * 6, -WheelLock, WheelLock));
+        _steeringWheel.Basis = turned * _rest;
+        _driver.Hold(new Transform3D(turned, _steeringWheel.Position));
+    }
+
+    private void AddScreen()
+    {
+        _screen.Size = WheelScreen.Pixels;
+        _screenView.AddChild(_screen);
+        AddChild(_screenView);
+        var up = _column.Cross(Vector3.Right).Normalized();
+        _steeringWheel.AddChild(new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(0.092f, 0.051f) },
+            Transform = new Transform3D(_rest, Vector3.Zero) * new Transform3D(new Basis(Vector3.Right, up, _column), new Vector3(0, 0.0305f, 0.0039f) + (_column * 0.004f)),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            MaterialOverride = new StandardMaterial3D
+            {
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                AlbedoTexture = _screenView.GetTexture(),
+                TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
+            },
+        });
+    }
+
+    private void AddMirrors()
+    {
+        _mirrorView.AddChild(_behind);
+        AddChild(_mirrorView);
+        AddChild(_mirrors);
+        foreach (int side in (int[])[-1, 1])
+        {
+            var look = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/mirror.gdshader") };
+            look.SetShaderParameter("view", _mirrorView.GetTexture());
+            look.SetShaderParameter("half_of", side < 0 ? 0 : 0.5f);
+            var facing = new Vector3(side * -0.105f, 0, 0.9945f);
+            _mirrors.AddChild(new MeshInstance3D
+            {
+                Mesh = new QuadMesh { Size = new Vector2(0.146f, 0.047f) },
+                Transform = new Transform3D(new Basis(Vector3.Up, side * -0.105f), new Vector3(side * 0.515f, 0.735f, -0.3748f) + (facing * 0.003f)),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = look,
+            });
+        }
     }
 }

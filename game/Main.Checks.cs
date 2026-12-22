@@ -76,6 +76,15 @@ var eye = near - (away * 20);
             _camera.LookAtFromPosition(eye, near + (away * 260) + (away.Cross(Vector3.Up) * 260));
         }
 
+        else if (view.StartsWith("car:", StringComparison.Ordinal))
+        {
+            // --view=car:-3:1:2 looks at the car from 3 metres to its left, 1 up and 2 behind.
+            float[] from = [.. view.Split(':').Skip(1).Select(float.Parse)];
+            await Frames(2);
+            _camera.ProcessMode = ProcessModeEnum.Disabled;
+            _camera.LookAtFromPosition(_car.GlobalTransform * new Vector3(from[0], from[1], from[2]), _car.GlobalTransform * new Vector3(0, 0.45f, 0));
+        }
+
         if (args.TryGetValue("edit", out string? corner))
         {
             StartEditing();
@@ -117,6 +126,13 @@ var eye = near - (away * 20);
             _camera.ToggleRide();
             await Measure("ride");
             _camera.ToggleRide();
+            _drive.Automatic = true;
+            _drive.Begin(_view.Model);
+            _drive.NextView();
+            _drive.NextView();
+            await Measure("cockpit");
+            _drive.End();
+            _camera.MakeCurrent();
             NewTrack();
             await Measure("new track");
         }

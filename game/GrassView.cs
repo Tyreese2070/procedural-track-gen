@@ -104,6 +104,7 @@ public partial class GrassView : Node3D
 
         var piece = new MultiMeshInstance3D
         {
+            Layers = 2, // left out of the mirrors
             Position = TrackView.ToGodot(middle.X, middle.Y, middle.Z),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Multimesh = new MultiMesh

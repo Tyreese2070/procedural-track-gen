@@ -59,6 +59,7 @@ public partial class Main : Node3D
         AddChild(_view);
         AddChild(_camera);
         AddChild(_car);
+        _car.MirrorLight = _daylight.Plain;
         AddChild(_drive);
         AddChild(_screen);
 
@@ -405,5 +406,6 @@ public partial class Main : Node3D
         view.Scaling3DScale = quality == Quality.Low ? 0.8f : 1;
         _daylight.SetQuality(quality);
         _view.SetQuality(quality);
+        _car.RealMirrors = quality != Quality.Low;
     }
 }

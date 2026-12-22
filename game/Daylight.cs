@@ -41,6 +41,18 @@ public partial class Daylight : Node3D
         AddChild(_sun);
     }
 
+    /// <summary>The same light without the finishing touches, for pictures inside the picture.</summary>
+    public Godot.Environment Plain { get; } = new()
+    {
+        BackgroundMode = Godot.Environment.BGMode.Sky,
+        AmbientLightSource = Godot.Environment.AmbientSource.Sky,
+        TonemapMode = Godot.Environment.ToneMapper.Linear,
+        FogEnabled = true,
+        FogMode = Godot.Environment.FogModeEnum.Exponential,
+        FogSkyAffect = 0,
+        FogAerialPerspective = 0.6f,
+    };
+
     public void Show(TimeOfDay time)
     {
         var look = time switch
@@ -59,6 +71,7 @@ public partial class Daylight : Node3D
         _sun.LightAngularDistance = look.Softness;
         _environment.FogLightColor = look.Haze;
         _environment.FogDensity = look.Thickness;
+        (Plain.Sky, Plain.FogLightColor, Plain.FogDensity) = (_environment.Sky, look.Haze, look.Thickness);
         _environment.TonemapExposure = look.Exposure;
     }
 
