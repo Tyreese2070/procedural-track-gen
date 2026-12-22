@@ -149,7 +149,7 @@ public partial class DriveMode : Node3D
         _keyThrottle = Towards(_keyThrottle, Key(Godot.Key.W, Godot.Key.Up) ? 1 : 0, 5, 12, dt);
         _keyBrake = Towards(_keyBrake, Key(Godot.Key.S, Godot.Key.Down) ? 1 : 0, 6, 12, dt);
 
-        float steer = Pad.Axis(JoyAxis.LeftX, 0.06f, 1.5f);
+        float steer = Pad.Axis(JoyAxis.LeftX, 0.06f, 1.2f);
         float throttle = Pad.Axis(JoyAxis.TriggerRight, 0.03f, 1);
         float brake = Pad.Axis(JoyAxis.TriggerLeft, 0.03f, 1.3f);
         _usedPad |= Math.Abs(steer) + throttle + brake > 0.2f;

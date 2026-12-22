@@ -123,6 +123,51 @@ public class VehicleTests(ITestOutputHelper output)
         Assert.InRange(slide, 0, 0.3);
     }
 
+    [Theory]
+    [InlineData(200)]
+    [InlineData(260)]
+    [InlineData(300)]
+    public void IsCalmAtHighSpeed(double kmh)
+    {
+        var grip = new List<double>();
+        foreach (double stick in new[] { 0.25, 0.5, 0.75, 1 })
+        {
+            var (_, curve, surface) = Flat(width: 5000);
+            var car = new Car(surface);
+            car.Place(curve, 100);
+            Drive(car, kmh / 3.6, 0, 20);
+            double start = car.State.YawRate, slide = 0;
+            var rates = new List<double>();
+            for (int i = 0; i < 288; i++)
+            {
+                car.Step(new CarInput(car.State.Speed < kmh / 3.6 ? 1 : 0.3, 0, stick));
+                rates.Add(car.State.YawRate - start);
+                slide = Math.Max(slide, Math.Abs(Math.Atan2(car.State.Sideways, car.State.Forward)));
+            }
+
+            double peak = rates.Max(), sum = rates.Skip(216).Average(), side = car.State.SideAcceleration / 9.81;
+            double rise = rates.FindIndex(r => r > 0.9 * sum) * Car.StepTime;
+
+            // Let go of the stick: how far does it swing past straight?
+            double back = 0;
+            for (int i = 0; i < 240; i++)
+            {
+                car.Step(new CarInput(0.3, 0, 0));
+                back = Math.Min(back, car.State.YawRate);
+            }
+
+            output.WriteLine($"{kmh} km/h, stick {stick}: {side:F2} g, turning {sum * 57.3:F1} deg/s after {rise:F2} s, overshoot {((peak / sum) - 1) * 100:F0}%, slide {slide * 57.3:F1}, swing back {-back * 57.3:F1} deg/s");
+            Assert.InRange(peak / sum, 1, 1.15);
+            Assert.InRange(-back * 57.3, -0.1, 1);
+            grip.Add(side);
+        }
+
+        // The whole stick should be useful, not just the first part of it.
+        Assert.InRange(grip[0] / grip.Max(), 0.08, 0.3);
+        Assert.InRange(grip[1] / grip.Max(), 0.35, 0.65);
+        Assert.InRange(grip[3] / grip.Max(), 0.93, 1);
+    }
+
     [Fact]
     public void GrassIsSlower()
     {
@@ -165,7 +210,7 @@ public class VehicleTests(ITestOutputHelper output)
             {
                 var c = car.State;
                 int i = (int)(car.Distance / track.Spacing) % track.Count;
-                output.WriteLine($"  off at {car.Distance:F0} m, {c.Speed * 3.6:F0} km/h, planned {track.Speed[i] * 3.6:F0}, slide {Math.Atan2(c.Sideways, c.Forward) * 57:F0}, steer {c.Steer * 57:F1} of {car.SteerLimit * 57:F1}, offset {car.Wheels[0].Offset:F1} line {track.LineOffset[i]:F1}, curve {1 / track.LineCurvature[i]:F0}, vertical {track.VerticalCurvature[i]:F4}, brake {c.Brake:F1}, throttle {c.Throttle:F1}");
+                output.WriteLine($"  off at {car.Distance:F0} m, {c.Speed * 3.6:F0} km/h, planned {track.Speed[i] * 3.6:F0}, slide {Math.Atan2(c.Sideways, c.Forward) * 57:F0}, steer {c.Steer * 57:F1}, offset {car.Wheels[0].Offset:F1} line {track.LineOffset[i]:F1}, curve {1 / track.LineCurvature[i]:F0}, vertical {track.VerticalCurvature[i]:F4}, brake {c.Brake:F1}, throttle {c.Throttle:F1}");
             }
 
             Assert.True(double.IsFinite(car.State.X + car.State.Z + car.State.YawRate), "The car broke");

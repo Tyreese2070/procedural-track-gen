@@ -18,6 +18,6 @@ public sealed class AutoDriver(Circuit track, TrackCurve curve, double pace = 0.
         // Slow for whatever is coming up within the next tenth of a second or so.
         double target = Math.Min(curve.Read(track.Speed, at + 2), curve.Read(track.Speed, at + 2 + (v * 0.12))) * pace;
         double gap = target - v;
-        return new CarInput(Math.Clamp(gap * 0.7, 0, 1), Math.Clamp(-gap * 0.35, 0, 1), angle * 1.25 / car.SteerLimit);
+        return new CarInput(Math.Clamp(gap * 0.7, 0, 1), Math.Clamp(-gap * 0.35, 0, 1), car.StickFor(angle * 1.25));
     }
 }

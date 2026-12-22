@@ -65,6 +65,7 @@ public sealed class Car(TrackSurface surface)
     private const double GrassGrip = 0.5;
     private const double ShiftTime = 0.05;
     private const double StabilityHelp = 9;
+    private const double SwingDamping = 8;
     private const double SpringRate = 1000;
     private const double DamperRate = 45;
 
@@ -86,16 +87,11 @@ public sealed class Car(TrackSurface surface)
     /// <summary>Where the middle of the car is on the lap.</summary>
     public double Distance => surface.At(_state.X, _state.Y, ref _near[0]).Distance;
 
-    /// <summary>Largest useful steering angle right now. More than this would only scrub the front tyres.</summary>
-    public double SteerLimit
+    /// <summary>Stick position that asks for a steering angle: the reverse of what the car does with the stick.</summary>
+    public double StickFor(double angle)
     {
-        get
-        {
-            double v = Math.Max(_state.Speed, 1);
-            double turn = Wheelbase * Grip * (1 + (SlowFrontGrip * Slowness(v))) * (Maths.Gravity + (Downforce * v * v)) / (v * v);
-            double sliding = Math.Abs(Math.Atan2(_state.Sideways, Math.Max(Math.Abs(_state.Forward), 5)));
-            return Math.Min(FullLock, turn + 0.07 + sliding);
-        }
+        double share = Math.Min(1, Math.Abs(angle) / SteerLimit(Math.Sign(angle)));
+        return Math.Sign(angle) * Math.Pow(share, 1 / StickCurve);
     }
 
     /// <summary>Puts the car down, standing still and facing along the lap.</summary>
@@ -125,8 +121,8 @@ public sealed class Car(TrackSurface surface)
         c.Brake = Math.Clamp(input.Brake, 0, 1);
 
         // The wheel turns quickly but not instantly.
-        double limit = SteerLimit, wanted = Math.Clamp(input.Steer, -1, 1) * limit;
-        double rate = Math.Max(0.35, limit * 7) * dt;
+        double wanted = SteerAngle(Math.Clamp(input.Steer, -1, 1));
+        double rate = Math.Max(0.25, SteerLimit(Math.Sign(input.Steer)) * Maths.Mix(3.5, 7, Slowness(c.Speed))) * dt;
         c.Steer += Math.Clamp(wanted - c.Steer, -rate, rate);
 
         ReadSurface();
@@ -185,6 +181,10 @@ public sealed class Car(TrackSurface surface)
 
         double speed = Math.Sqrt(v2);
 
+        // At speed, resist the nose swinging faster than the car's path is bending. This stops twitches and wobbles
+        // without changing how hard the car can corner.
+        turning -= SwingDamping * (1 - slow) * (c.YawRate - (c.SideAcceleration / Math.Max(speed, 15)));
+
         // Stability help: once the rear tyres slide, turn the car back towards where it is being steered.
         double rearSlip = Math.Abs(Math.Atan2(c.Sideways - (TailToMiddle * c.YawRate), Math.Max(Math.Abs(c.Forward), 5)));
         double steered = Math.Clamp(c.Forward * Math.Tan(c.Steer) / Wheelbase, -1, 1) * Math.Min(1, Grip * (Maths.Gravity + push) / Math.Max(speed, 1));
@@ -220,11 +220,31 @@ public sealed class Car(TrackSurface surface)
         c.Roll += (-Math.Atan(slopeRight) - (c.SideAcceleration * 0.0005) - c.Roll) * follow;
     }
 
+    /// <summary>
+    /// How much the stick's middle is softened. Fast corners need tiny steering angles, so without this a quarter of
+    /// the stick would already use most of the grip.
+    /// </summary>
+    private double StickCurve => Maths.Mix(1.9, 1.2, Slowness(_state.Speed));
+
     /// <summary>1 up to about 55 km/h, fading to 0 by about 215 km/h.</summary>
     private static double Slowness(double speed) => 1 - Maths.SmoothStep((speed - 15) / 45);
 
     /// <summary>Share of full sideways grip at a slip angle. Peaks at about 7 degrees, then fades gently.</summary>
     private static double TyreCurve(double slip) => Math.Sin(1.5 * Math.Atan(Math.Sqrt(3) * slip / PeakSlip));
+
+    /// <summary>Largest useful steering angle to one side. More than this would only scrub the front tyres.</summary>
+    private double SteerLimit(int side)
+    {
+        double v = Math.Max(_state.Speed, 1), slow = Slowness(v);
+        double turn = Wheelbase * Grip * (1 + (SlowFrontGrip * slow)) * (Maths.Gravity + (Downforce * v * v)) / (v * v);
+
+        // Allow more when steering into a slide to catch it, but never to make it worse.
+        double sliding = Math.Atan2(_state.Sideways, Math.Max(Math.Abs(_state.Forward), 5)) * side;
+        return Math.Min(FullLock, turn + Maths.Mix(0.036, 0.07, slow) + Math.Max(0, sliding));
+    }
+
+    private double SteerAngle(double stick) =>
+        Math.Sign(stick) * Math.Pow(Math.Abs(stick), StickCurve) * SteerLimit(Math.Sign(stick));
 
     /// <summary>Picks gears and returns the push at the rear wheels, per kilogram of car.</summary>
     private (double Drive, bool Reversing) Engine(ref CarState c, double dt)
