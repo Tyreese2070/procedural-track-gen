@@ -15,6 +15,7 @@ public partial class DriveMode : Node3D
     private readonly DualSense _triggers = new();
     private readonly HapticSynth _synth = new();
     private readonly HapticSpeaker _motors;
+    private readonly CarAudio _audio = new();
     private CarHaptics _haptics = new();
     private TrackModel? _model;
     private Car? _car;
@@ -34,6 +35,7 @@ public partial class DriveMode : Node3D
         _motors = new HapticSpeaker(_synth.Render);
         _motors.Start();
         AddChild(_camera);
+        AddChild(_audio);
     }
 
     private enum View
@@ -58,6 +60,8 @@ public partial class DriveMode : Node3D
     public float Rumble { get; set; } = 1;
 
     public bool TriggerEffects { get; set; } = true;
+
+    public CarAudio Audio => _audio;
 
     public CarState State => _car?.State ?? default;
 
@@ -137,6 +141,13 @@ public partial class DriveMode : Node3D
             float rumble = FineHaptics ? 0 : Rumble;
             Pad.Vibrate((float)output.FineRumble * rumble, (float)output.DeepRumble * rumble);
             _triggers.SetTriggers(TriggerEffects ? output.Brake : default, TriggerEffects ? output.Throttle : default);
+        }
+
+        if (!Paused)
+        {
+            // From behind you hear the exhaust, from the seat more of the turbo and hybrid motor.
+            var (exhaust, whine) = _view switch { View.Chase => (1.0, 0.75), View.Roof => (0.85, 1.05), _ => (0.7, 1.25) };
+            _audio.Follow(_car, exhaust, whine);
         }
 
         var pose = Pose(_before, _car.State, _spare / Car.StepTime);

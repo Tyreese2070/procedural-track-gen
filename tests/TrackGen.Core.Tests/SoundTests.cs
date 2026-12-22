@@ -1,0 +1,125 @@
+using TrackGen.Core.Generation;
+using TrackGen.Core.Meshing;
+using TrackGen.Core.Sound;
+using TrackGen.Core.Vehicle;
+
+namespace TrackGen.Core.Tests;
+
+public class SoundTests(ITestOutputHelper output)
+{
+    private static readonly SoundInput Flat = new(10500, 1, 0, 7, 75, 0, 0);
+    private static readonly SoundInput Braking = new(10500, 0, 1, 7, 75, 0, 0);
+
+    [Theory]
+    [InlineData(6000)]
+    [InlineData(9000)]
+    [InlineData(11500)]
+    public void PitchFollowsTheRevs(double revs)
+    {
+        var sound = Play(Flat with { Revs = revs, Whine = 0, Speed = 0 }, 1);
+        double firing = revs / 20;
+        double on = Level(sound, firing), beside = Math.Max(Level(sound, firing * 1.13), Level(sound, firing * 0.87));
+        output.WriteLine($"{revs} revs: {firing:F0} Hz is {on:F4}, beside it {beside:F4}");
+        Assert.True(on > beside * 5);
+    }
+
+    [Fact]
+    public void WhinesOnTheThrottleAndCracklesOffIt()
+    {
+        double whine = 10500 / 60.0 * 9.2;
+        var on = Play(Flat, 2);
+        var off = Play(Braking, 2);
+        output.WriteLine($"Whine: {Level(on, whine):F4} on, {Level(off, whine):F4} off. Unevenness: {Unevenness(on):F2} on, {Unevenness(off):F2} off. Loudness {Loudness(on):F3} on, {Loudness(off):F3} off");
+        Assert.True(Level(on, whine) > Level(off, whine) * 2);
+        Assert.True(Unevenness(off) > Unevenness(on) * 2);
+        Assert.InRange(Loudness(off) / Loudness(on), 0.35, 1.1);
+    }
+
+    [Fact]
+    public void NeverClipsAndFallsSilent()
+    {
+        var sound = new CarSound();
+        var samples = new float[CarSound.Rate];
+        sound.Set(new SoundInput(12000, 1, 1, 3, 90, 1, 1), 1);
+        sound.Render(samples);
+        Assert.All(samples, v => Assert.InRange(v, -1f, 1f));
+        sound.Set(default, 0);
+        sound.Render(samples);
+        Assert.InRange(Loudness(samples[^4800..]), 0, 0.0001);
+    }
+
+    /// <summary>Saves a few corners of a lap as a sound file when asked, so it can be listened to and looked at.</summary>
+    [Fact]
+    public void ALapCanBeRendered()
+    {
+        var model = TrackMeshBuilder.Build(
+            TrackGenerator.Generate("4", new TrackWeights(), TestContext.Current.CancellationToken)!, TestContext.Current.CancellationToken);
+        var car = new Car(new TrackSurface(model));
+        var driver = new AutoDriver(model.Track, model.Curve);
+        car.Place(model.Curve, model.Track.StartLine);
+        var sound = new CarSound();
+        const int Step = CarSound.Rate / 240;
+        var all = new float[240 * 40 * Step];
+        for (int i = 0; i < 240 * 40; i++)
+        {
+            car.Step(driver.Drive(car));
+            sound.Set(SoundInput.From(car, 1, 1), 1);
+            sound.Render(all.AsSpan(i * Step, Step));
+        }
+
+        Assert.InRange(Loudness(all), 0.03, 0.5);
+        if (Environment.GetEnvironmentVariable("SOUND_FILE") is { Length: > 0 } path)
+        {
+            using var file = new BinaryWriter(File.Create(path));
+            file.Write("RIFF"u8);
+            file.Write(36 + (all.Length * 2));
+            file.Write("WAVEfmt "u8);
+            file.Write(16);
+            file.Write((short)1);
+            file.Write((short)1);
+            file.Write(CarSound.Rate);
+            file.Write(CarSound.Rate * 2);
+            file.Write((short)2);
+            file.Write((short)16);
+            file.Write("data"u8);
+            file.Write(all.Length * 2);
+            foreach (float v in all)
+            {
+                file.Write((short)(v * 32000));
+            }
+        }
+    }
+
+    private static float[] Play(SoundInput input, double seconds)
+    {
+        var sound = new CarSound();
+        sound.Set(input, 1);
+        sound.Render(new float[CarSound.Rate]); // let it settle
+        var samples = new float[(int)(seconds * CarSound.Rate)];
+        sound.Render(samples);
+        return samples;
+    }
+
+    private static double Loudness(float[] samples) => Math.Sqrt(samples.Average(v => (double)v * v));
+
+    /// <summary>How much the loudness jumps about from one 5 ms slice to the next.</summary>
+    private static double Unevenness(float[] samples)
+    {
+        double[] slices = [.. samples.Chunk(CarSound.Rate / 200).Select(Loudness)];
+        double mean = slices.Average();
+        return Math.Sqrt(slices.Average(v => (v - mean) * (v - mean))) / mean;
+    }
+
+    private static double Level(float[] samples, double frequency)
+    {
+        double a = 0, b = 0;
+        for (int i = 0; i < samples.Length; i++)
+        {
+            double angle = 2 * Math.PI * frequency * i / CarSound.Rate;
+            a += samples[i] * Math.Cos(angle);
+            b += samples[i] * Math.Sin(angle);
+        }
+
+        return Math.Sqrt((a * a) + (b * b)) * 2 / samples.Length;
+    }
+}

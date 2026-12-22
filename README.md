@@ -52,6 +52,7 @@ The main program is being built in Godot and C#. See `plan.md` for progress. The
 | Steer | A/D or Left/Right | Left stick |
 | Change camera | C | Square |
 | Back onto the track | Backspace | Triangle |
+| Sound on or off | M | |
 | Restart from the grid | R | Create |
 | Stop driving | Esc | Options |
 

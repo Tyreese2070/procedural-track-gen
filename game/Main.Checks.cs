@@ -233,6 +233,7 @@ public partial class Main
             await ToSignal(GetTree().CreateTimer(time), Godot.Timer.SignalName.Timeout);
         }
 
+        int gaps = _drive.Audio.Gaps;
         await Hold(JoyAxis.TriggerRight, 1, 2.5);
         report($"R2 accelerates ({_drive.State.Speed * 3.6:F0} km/h)", _drive.State.Speed > 25);
         double heading = _drive.State.Heading;
@@ -243,6 +244,8 @@ public partial class Main
         await Hold(JoyAxis.TriggerLeft, 1, 0.6);
         report($"The controller vibrates under hard braking (fine haptics: {_drive.FineHaptics})", _drive.FineHaptics || Input.IsJoyVibrating(device));
         await Hold(JoyAxis.TriggerLeft, 0, 0.1);
+        float heard = Mathf.DbToLinear(AudioServer.GetBusPeakVolumeLeftDb(0, 0));
+        report($"The car can be heard (peak {heard:F2}, {_drive.Audio.Gaps - gaps} gaps)", heard > 0.01 && _drive.Audio.Gaps == gaps);
     }
 
     private async Task Frames(int count)
