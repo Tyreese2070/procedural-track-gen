@@ -55,6 +55,16 @@ public partial class Main
             _camera.LookAtFromPosition(eye, _view.Model.OnRacingLine(from + 45, 0));
         }
 
+        else if (view.StartsWith("plant:", StringComparison.Ordinal))
+        {
+            // --view=plant:TallFir:3:18 looks at the fourth tall fir of the near woods from 18 metres away.
+            string[] parts = view.Split(':');
+            var plant = _view.Model.Planting.Plants.Where(p => $"{p.Kind}" == parts[1]).ElementAt(int.Parse(parts[2]));
+            var foot = TrackView.ToGodot(plant.X, plant.Y, plant.Z);
+            _camera.ProcessMode = ProcessModeEnum.Disabled;
+            _camera.LookAtFromPosition(foot + new Vector3(float.Parse(parts[3]), 2, 0), foot + new Vector3(0, plant.Height * 0.45f, 0));
+        }
+
         else if (view.StartsWith("bridge:", StringComparison.Ordinal))
         {
             // --view=bridge:-60:4 looks along the lower road at the bridge, from 60 metres before it and 4 metres up.

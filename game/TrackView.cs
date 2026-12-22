@@ -28,6 +28,7 @@ public partial class TrackView : Node3D
     private readonly ShaderMaterial _fence = Load("fence");
     private readonly StandardMaterial3D _paint = new() { AlbedoColor = new Color(0.9f, 0.9f, 0.9f), Roughness = 0.8f };
     private readonly PlantView _plants = new();
+    private readonly NearPlantView _nearPlants = new();
     private readonly GrassView _grass = new();
     private readonly PropView _props = new();
     private Node3D? _lines;
@@ -73,6 +74,7 @@ public partial class TrackView : Node3D
     public void SetQuality(Quality quality)
     {
         _grass.Reach = quality switch { Quality.Low => 0, Quality.Medium => 55, _ => 90 };
+        NearPlantView.SetReach(quality switch { Quality.Low => 0, Quality.Medium => 55, _ => 80 });
         PlantView.SetDetail(quality switch { Quality.Low => 220, Quality.Medium => 330, _ => 520 });
     }
 
@@ -83,11 +85,13 @@ public partial class TrackView : Node3D
         if (_plants.GetParent() is null)
         {
             AddChild(_plants);
+            AddChild(_nearPlants);
             AddChild(_grass);
             AddChild(_props);
         }
 
         _plants.Show(plants);
+        _nearPlants.Show(model.Planting);
         _grass.SetModel(model);
         _props.Show(model.Trackside.Props);
         ShowForestFloor(model.Planting.Forest);
@@ -95,7 +99,7 @@ public partial class TrackView : Node3D
         _land.SetShaderParameter("terrain", (int)terrain);
         _land.SetShaderParameter("sea", (float)(model.Ground.Around.SeaLevel ?? -1000));
         _runoff.SetShaderParameter("edge_colour", terrain == Terrain.Desert ? new Vector3(0.36f, 0.26f, 0.16f) : new Vector3(0.055f, 0.076f, 0.02f));
-        foreach (var child in GetChildren().Where(c => c is not (PlantView or GrassView or PropView)))
+        foreach (var child in GetChildren().Where(c => c is not (PlantView or NearPlantView or GrassView or PropView)))
         {
             RemoveChild(child);
             child.QueueFree();

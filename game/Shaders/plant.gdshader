@@ -3,6 +3,7 @@ render_mode cull_disabled, alpha_to_coverage;
 // A card that turns to the camera and shows the plant's photo taken from that direction, lit by the scene's own light.
 // INSTANCE_CUSTOM: which plant, which way it faces (radians), tint (0-1), 1 when it may be left out far away.
 #include "noise.gdshaderinc"
+#include "near.gdshaderinc"
 
 uniform sampler2DArray colours : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2DArray alphas : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -15,6 +16,7 @@ uniform vec2 sizes[9];
 varying flat vec3 frames; // the two nearest photos across, and how far between them
 varying flat vec4 look; // plant, row, turn, tint
 varying flat float reach;
+varying flat float shown; // less than 1 where the 3D model takes over
 
 const vec2 SHEET = vec2(8.0, 4.0);
 
@@ -26,6 +28,7 @@ void vertex() {
 	bool flat_view = PROJECTION_MATRIX[3][3] > 0.5; // the sun's own view, when it draws shadows
 	vec3 gap = flat_view ? INV_VIEW_MATRIX[2].xyz : INV_VIEW_MATRIX[3].xyz - middle;
 	float away = flat_view ? 0.0 : length(gap);
+	shown = flat_view ? 1.0 : part_far(length(gap + vec3(0.0, -0.25, 0.0)), height);
 	vec3 to = normalize(gap);
 
 	float up = clamp(degrees(asin(clamp(to.y, -1.0, 1.0))), 0.0, 76.0);
@@ -50,6 +53,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (shown <= dither(FRAGCOORD.xy)) {
+		discard;
+	}
 	vec2 cell = vec2(1.0) / SHEET, inside = clamp(UV, 0.004, 0.996);
 	vec3 a = vec3((vec2(frames.x, look.y) + inside) * cell, look.x), b = vec3((vec2(frames.y, look.y) + inside) * cell, look.x);
 	vec2 dx = dFdx(UV) * cell, dy = dFdy(UV) * cell;

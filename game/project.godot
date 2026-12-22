@@ -21,3 +21,10 @@ project/assembly_name="TrackGen.Game"
 [rendering]
 
 anti_aliasing/quality/msaa_3d=2
+
+[shader_globals]
+
+near_plants={
+"type": "float",
+"value": 0.0
+}
