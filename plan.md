@@ -10,7 +10,8 @@ One desktop program: generate a circuit, drive it, edit it.
 - [x] Stage 5: Controller feedback (checkpoint)
 - [x] Stage 7: Track detail (checkpoint)
 - [x] Stage 8: Editing (checkpoint)
-- [ ] Stage 11: Graphics and scenery (two checkpoints, next)
+- [x] Stage 11: Graphics and scenery
+- [ ] Stage 12: Finishing the program (next): cockpit stutter, a normal .exe, realistic pit lanes, tracks that cross over themselves and other real track features, better city buildings and trees
 - [ ] Stage 6: Judge the layouts (moved after graphics)
 - [ ] Stage 9: Assetto Corsa export
 - [ ] Stage 10 (optional): Deeper driving feel
