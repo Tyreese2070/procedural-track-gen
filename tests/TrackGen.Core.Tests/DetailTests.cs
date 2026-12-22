@@ -12,13 +12,15 @@ public class DetailTests(ITestOutputHelper output)
     [Fact]
     public void DetailsFitOnManyTracks()
     {
-        int pits = 0, walls = 0, samples = 0;
+        int pits = 0, early = 0, late = 0, walls = 0, samples = 0;
         double widest = 0, narrowest = 99, steepest = 0, runoff = 0;
         const int Tracks = 100;
         for (int i = 0; i < Tracks; i++)
         {
             var t = Generate(i);
             pits += t.Pit is null ? 0 : 1;
+            early += t.Pit is { StartsBeforeLastCorner: true } ? 1 : 0;
+            late += t.Pit is { EndsAfterFirstCorner: true } ? 1 : 0;
             foreach (var (side, sign, width) in new[] { (t.Right, 1, t.WidthRight), (t.Left, -1, t.WidthLeft) })
             {
                 for (int k = 0; k < t.Count; k++)
@@ -55,7 +57,7 @@ public class DetailTests(ITestOutputHelper output)
             steepest = Math.Max(steepest, t.Bank.Max(Math.Abs));
         }
 
-        output.WriteLine($"{pits} of {Tracks} have pits, {walls * 100.0 / samples:F1}% walled, width {narrowest:F1}-{widest:F1} m, banking to {Math.Atan(steepest) * 57.3:F1} degrees, runoff to {runoff:F0} m");
+        output.WriteLine($"{pits} of {Tracks} have pits, {early} start before the last corner, {late} end after the first, {walls * 100.0 / samples:F1}% walled, width {narrowest:F1}-{widest:F1} m, banking to {Math.Atan(steepest) * 57.3:F1} degrees, runoff to {runoff:F0} m");
         Assert.InRange(pits, 90, Tracks);
         Assert.InRange(narrowest, 12, 13.5);
         Assert.InRange(widest, 14.5, 15.1);
@@ -195,31 +197,32 @@ public class DetailTests(ITestOutputHelper output)
         var pit = model.Track.Pit!;
         var surface = new TrackSurface(model);
         var car = new Car(surface);
-        car.Place(model.Curve, model.Track.Length - 40);
+        car.Place(model.Curve, pit.Start - 40 + model.Track.Length);
         double fastest = 0, time = 0;
         bool limited = false;
         int outside = 0;
-        while (car.Distance < pit.Start || car.Distance > pit.End)
+        double Gone() => (car.Distance - pit.Start + model.Track.Length) % model.Track.Length;
+        while (Gone() > 100)
         {
             Follow(12);
         }
 
-        while (car.Distance < pit.End - 1 && time < 90)
+        while (Gone() < pit.End - pit.Start - 1 && time < 120)
         {
-            Follow(30);
+            Follow(car.Distance > pit.From && car.Distance < pit.To ? 30 : 13);
             limited |= car.Limiter;
             outside += car.Wheels.All(w => !w.OnRoad) ? 1 : 0;
             Assert.Equal(0, car.Feel.Scrape);
-            if (car.Distance > pit.Start + PitLane.Ramp + 40 && car.Distance < pit.End - PitLane.Ramp - 5)
+            if (car.Distance > pit.From + 60 && car.Distance < pit.To - 5)
             {
                 fastest = Math.Max(fastest, car.State.Speed);
             }
         }
 
-        output.WriteLine($"{seed}: pit lane in {time:F0} s, fastest {fastest * 3.6:F0} km/h, side {pit.Side}");
+        output.WriteLine($"{seed}: pit lane in {time:F0} s, fastest {fastest * 3.6:F0} km/h, side {pit.Side}, before the last corner {pit.StartsBeforeLastCorner}, after the first {pit.EndsAfterFirstCorner}");
         Assert.True(limited);
         Assert.Equal(0, outside);
-        Assert.InRange(time, 5, 80);
+        Assert.InRange(time, 5, 110);
         Assert.InRange(fastest * 3.6, 70, 82);
 
         void Follow(double speed)

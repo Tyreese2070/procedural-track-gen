@@ -23,7 +23,7 @@ public sealed partial class Trackside
         }
 
         int side = pit.Side;
-        double begin = pit.Start + PitLane.Ramp + 10, end = pit.End - PitLane.Ramp - 10;
+        double begin = pit.From + 10, end = pit.To - 10;
         double Front(double s) => Wall(s, side);
         bool Open(double s, double offset)
         {

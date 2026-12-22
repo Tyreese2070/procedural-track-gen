@@ -168,6 +168,11 @@ internal static class TrackDetailer
             side.Kerb[i] = Math.Min(side.Kerb[i], Math.Max(0, room[i] - width[i] - 0.5));
             double lane = Lane(i), gap = TrackSide.GravelGap * (1 - side.Tarmac[i]);
             side.Runoff[i] = lane > 0 ? 0 : side.Runoff[i];
+            if (lane > 0 && lane - PitLane.HalfWidth < width[i] + side.Kerb[i] + 0.8)
+            {
+                (side.Kerb[i], side.KerbHeight[i]) = (0, 0); // nothing to bump over where the lane leaves the road
+            }
+
             double runoff = side.Runoff[i] > 0 ? gap + side.Runoff[i] + 1.5 : 0;
             wall[i] = width[i] + Math.Max(VergeToWall, side.Kerb[i] + runoff);
             wall[i] = Math.Min(Math.Max(wall[i], lane > 0 ? lane + PitLane.HalfWidth + 4 : 0), room[i]);
@@ -224,7 +229,10 @@ internal static class TrackDetailer
         return ([.. room.Zip(fold, (r, f) => Math.Min(r, f * 0.94))], fold);
     }
 
-    /// <summary>Beside the start straight, on the inside of the lap if it fits there.</summary>
+    /// <summary>
+    /// Beside the start straight, on the inside of the lap if it fits there. Each end goes round the inside of the
+    /// corner next to it when that corner is wide enough.
+    /// </summary>
     private static PitLane? PlacePit(Circuit track, double[] right, double[] left)
     {
         double from = 30, to = track.StartStraight - 90;
@@ -233,18 +241,64 @@ internal static class TrackDetailer
             return null;
         }
 
+        PitLane? best = null;
+        int most = -1;
         foreach (int side in (ReadOnlySpan<int>)[track.Direction, -track.Direction])
         {
-            var pit = new PitLane(side, from, to, LaneOffset);
             double[] room = side > 0 ? right : left;
-            if (Samples(track, from, to).All(i => room[i] > (pit.At(i * track.Spacing) ?? 0) + PitLane.HalfWidth + 2))
+            bool Fits(PitLane p) => Samples(track, p.Start, p.End).All(i => room[i] > (p.At(i * track.Spacing) ?? 0) + PitLane.HalfWidth + 2);
+            var pit = new PitLane(side, from, to, LaneOffset, from + PitLane.Ramp, to - PitLane.Ramp, track.Length);
+            if (!Fits(pit))
             {
-                return pit;
+                continue;
+            }
+
+            int ends = 0;
+            if (PastLastCorner(track, pit) is { } early && Fits(early))
+            {
+                (pit, ends) = (early, 1);
+            }
+
+            if (PastFirstCorner(track, pit) is { } late && Fits(late))
+            {
+                (pit, ends) = (late, ends + 1);
+            }
+
+            if (ends > most)
+            {
+                (best, most) = (pit, ends);
             }
         }
 
-        return null;
+        return best;
     }
+
+    private static PitLane? PastLastCorner(Circuit track, PitLane pit)
+    {
+        if (track.Corners.Count < 3)
+        {
+            return null;
+        }
+
+        var (last, before) = (track.Corners[^1], track.Corners[^2]);
+        double start = last.Start - 10 - PitLane.Ramp;
+        return RoundTheInside(last, pit.Side) && start > before.End - 10 ? pit with { Start = start - track.Length, StraightFrom = 50 } : null;
+    }
+
+    private static PitLane? PastFirstCorner(Circuit track, PitLane pit)
+    {
+        if (track.Corners.Count < 3)
+        {
+            return null;
+        }
+
+        var (first, next) = (track.Corners[0], track.Corners[1]);
+        double end = first.End + 20 + PitLane.Ramp;
+        return RoundTheInside(first, pit.Side) && end < next.Start + 10 ? pit with { End = end, StraightTo = first.Start - 50 } : null;
+    }
+
+    /// <summary>The lane is on the inside of this corner, and still wide enough there to drive round.</summary>
+    private static bool RoundTheInside(CornerInfo c, int side) => Math.Sign(c.Angle) == side && c.Radius - PitLane.CornerOffset > 17;
 
     private static (TrackSide Side, int Sign, double[] Width)[] Sides(Circuit track) =>
         [(track.Right, 1, track.WidthRight), (track.Left, -1, track.WidthLeft)];
