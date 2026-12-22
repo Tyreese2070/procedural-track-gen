@@ -26,6 +26,22 @@ The main program is being built in Godot and C#. See `plan.md` for progress. The
 | `tools` | Exports reference data from the browser version |
 | `concept` | 2D browser version, kept as the reference |
 
+## Controls
+
+| Action | Mouse and keyboard | Controller |
+|---|---|---|
+| Look | Hold right mouse | Right stick |
+| Fly | WASD, Q/E for down/up | Left stick, L2/R2 for down/up |
+| Faster | Shift | Hold L3 |
+| Fly speed | Wheel | |
+| Orbit | Hold middle mouse, wheel to zoom | |
+| Previous/next corner | , and . | D-pad left/right |
+| Overview | F | D-pad up |
+| Ride a lap | R | Square |
+| New track | N | Triangle |
+| Hide panels | H | |
+| Full screen | F11 | |
+
 ## Data credits for `concept/spa.js` and `game/data/spa.json`
 
 - Centreline and widths: [TUM racetrack-database](https://github.com/TUMFTM/racetrack-database) (LGPL-3.0)

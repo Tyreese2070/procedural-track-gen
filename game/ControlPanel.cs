@@ -1,0 +1,144 @@
+using System.Globalization;
+using Godot;
+using TrackGen.Core.Generation;
+using TrackGen.Core.Track;
+
+namespace TrackGen.Game;
+
+/// <summary>The side panel: weights, seed, view options and track facts.</summary>
+public partial class ControlPanel : PanelContainer
+{
+    private readonly VBoxContainer _rows = new();
+    private readonly LineEdit _seed = new() { PlaceholderText = "Seed", MaxLength = 40, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly ProgressBar _busy = new() { Indeterminate = true, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 6) };
+    private readonly Label _title = Ui.Text("", 18);
+    private readonly Label _facts = Ui.Text("", 14, "c3c8cf");
+    private readonly Label _note = Ui.Text("", 13, "ffb04a");
+    private readonly Godot.Timer _wait = new() { OneShot = true, WaitTime = 0.35 };
+    private readonly HSlider _length;
+    private readonly HSlider _corners;
+    private readonly HSlider _speed;
+    private readonly HSlider _straights;
+    private readonly HSlider _elevation;
+    private readonly Button _spa;
+
+    public ControlPanel()
+    {
+        AddThemeStyleboxOverride("panel", Ui.PanelStyle());
+        CustomMinimumSize = new Vector2(310, 0);
+        _rows.AddThemeConstantOverride("separation", 6);
+        AddChild(_rows);
+        AddChild(_wait);
+        _wait.Timeout += () => Changed?.Invoke();
+
+        _rows.AddChild(Ui.Text("Track Generator", 20));
+        var w = new TrackWeights();
+        _length = AddSlider("Length", TrackWeights.MinLength, TrackWeights.MaxLength, 0.1, w.Length, v => $"{v:F1} km");
+        _corners = AddSlider("Corners", TrackWeights.MinCorners, TrackWeights.MaxCorners, 1, w.Corners, v => $"{v:F0}");
+        _speed = AddSlider("Corner speed", 0, 100, 5, w.Speed, v => v < 35 ? "Technical" : v > 65 ? "Fast" : "Mixed");
+        _straights = AddSlider("Straights", 0, 100, 5, w.Straights, v => v < 35 ? "Short" : v > 65 ? "Long" : "Medium");
+        _elevation = AddSlider("Elevation", 0, 100, 5, w.Elevation, v => v == 0 ? "Flat" : v < 35 ? "Gentle" : v > 65 ? "Hilly" : "Rolling");
+        _spa = Ui.Button("Show real Spa", () => SpaPressed?.Invoke());
+    }
+
+    /// <summary>The seed or a weight changed, so the track needs generating again.</summary>
+    public event Action? Changed;
+
+    public event Action? NewTrack;
+
+    public event Action? SpaPressed;
+
+    public event Action<RoadColour>? ColourChanged;
+
+    public event Action<bool>? LineToggled;
+
+    public event Action<bool>? NumbersToggled;
+
+    public event Action<Quality>? QualityChanged;
+
+    public string Seed
+    {
+        get => _seed.Text.Trim();
+        set => _seed.Text = value;
+    }
+
+    public TrackWeights Weights => new(Math.Round(_length.Value, 1), (int)_corners.Value, _speed.Value, _straights.Value, _elevation.Value);
+
+    public void SetBusy(bool busy) => _busy.Modulate = busy ? Colors.White : Colors.Transparent;
+
+    public void Build(Quality quality, bool hasSpa)
+    {
+        var seedRow = new HBoxContainer();
+        seedRow.AddChild(Ui.Text("Seed"));
+        seedRow.AddChild(_seed);
+        _seed.TextSubmitted += _ =>
+        {
+            _seed.ReleaseFocus();
+            Changed?.Invoke();
+        };
+        _rows.AddChild(seedRow);
+
+        var create = Ui.Button("New track", () => NewTrack?.Invoke());
+        create.AddThemeStyleboxOverride("normal", Ui.ButtonStyle("c93a3f"));
+        create.AddThemeStyleboxOverride("hover", Ui.ButtonStyle("dd4a4f"));
+        create.AddThemeStyleboxOverride("pressed", Ui.ButtonStyle("a92e33"));
+        _rows.AddChild(create);
+        _spa.Visible = hasSpa;
+        _rows.AddChild(_spa);
+        _rows.AddChild(_busy);
+
+        _title.AutowrapMode = _note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _note.Visible = false;
+        _rows.AddChild(_title);
+        _rows.AddChild(_facts);
+        _rows.AddChild(_note);
+        _rows.AddChild(new HSeparator());
+        _rows.AddChild(Ui.Choice("Road colour", RoadColour.Tarmac, c => ColourChanged?.Invoke(c)));
+        _rows.AddChild(Ui.Choice("Graphics", quality, q => QualityChanged?.Invoke(q)));
+        _rows.AddChild(Ui.Check("Racing line", on => LineToggled?.Invoke(on)));
+        _rows.AddChild(Ui.Check("Corner numbers", on => NumbersToggled?.Invoke(on)));
+    }
+
+    public void ShowFacts(Circuit t, bool real)
+    {
+        var lap = TimeSpan.FromSeconds(t.LapTime);
+        _title.Text = t.Name;
+        _facts.Text = string.Create(CultureInfo.InvariantCulture, $"""
+            {t.Length / 1000:F2} km, {t.Corners.Count} corners
+            Estimated lap {lap:m\:ss\.f}
+            Average {t.AverageSpeed * 3.6:F0} km/h, top {t.TopSpeed * 3.6:F0} km/h
+            Longest straight {t.LongestStraight:F0} m
+            Likely overtaking spots: {t.OvertakingSpots}
+            {t.HeightChange:F0} m high to low, slopes up to {Math.Max(t.SteepestClimb, -t.SteepestDrop) * 100:F0}%
+            """);
+        ShowNote(t.RelaxedCorners is int aimed ? $"{t.Weights?.Corners} corners did not fit, so it aimed for {aimed}." : "");
+        _spa.Text = real ? "Back to generated track" : "Show real Spa";
+    }
+
+    public void ShowNote(string text)
+    {
+        _note.Text = text;
+        _note.Visible = text.Length > 0;
+        ResetSize();
+    }
+
+    private HSlider AddSlider(string name, double min, double max, double step, double value, Func<double, string> describe)
+    {
+        var label = Ui.Text(name);
+        label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var shown = Ui.Text(describe(value), 14, "9fb4d0");
+        var head = new HBoxContainer();
+        head.AddChild(label);
+        head.AddChild(shown);
+
+        var slider = new HSlider { MinValue = min, MaxValue = max, Step = step, Value = value, FocusMode = FocusModeEnum.None };
+        slider.ValueChanged += v =>
+        {
+            shown.Text = describe(v);
+            _wait.Start(); // wait for the slider to settle before generating
+        };
+        _rows.AddChild(head);
+        _rows.AddChild(slider);
+        return slider;
+    }
+}

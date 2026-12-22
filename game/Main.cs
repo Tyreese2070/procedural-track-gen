@@ -1,56 +1,268 @@
+using System.Diagnostics;
 using Godot;
 using TrackGen.Core.Generation;
+using TrackGen.Core.Meshing;
+using TrackGen.Core.Storage;
 
 namespace TrackGen.Game;
 
-/// <summary>Stage 1 placeholder: an empty 3D scene that proves the game can use the core library.</summary>
+public enum Quality
+{
+    Low,
+    Medium,
+    High,
+}
+
+/// <summary>Connects the generator, the 3D view, the camera and the panels.</summary>
 public partial class Main : Node3D
 {
+    private const string SpaFile = "res://data/spa.json";
+    private const string SettingsFile = "user://settings.cfg";
+    private const string Help =
+        "Right mouse: look    WASD: fly    Q/E: down/up    Shift: faster    Wheel: fly speed    Middle mouse: orbit\n" +
+        "F: overview    , and . : previous/next corner    R: ride a lap    N: new track    H: hide panels    F11: full screen";
+
+    private readonly TrackView _view = new();
+    private readonly FlyCamera _camera = new() { Near = 0.3f, Far = 9000, Fov = 60, Current = true, ProcessPriority = -1 };
+    private readonly Car _car = new();
+    private readonly ControlPanel _panel = new();
+    private readonly TrackMap _map = new() { Size = new Vector2(280, 220) };
+    private readonly CanvasLayer _screen = new();
+    private readonly Label _status = Ui.Text("");
+    private readonly DirectionalLight3D _sun = new() { RotationDegrees = new Vector3(-24, 40, 0), LightEnergy = 1.5f, LightColor = new Color("fff1dc") };
+    private readonly Godot.Environment _environment = new()
+    {
+        BackgroundMode = Godot.Environment.BGMode.Sky,
+        Sky = new Sky
+        {
+            SkyMaterial = new ProceduralSkyMaterial { GroundHorizonColor = new Color("a5b0b8"), GroundBottomColor = new Color("8d989f") },
+        },
+        AmbientLightSource = Godot.Environment.AmbientSource.Sky,
+        AmbientLightSkyContribution = 0.6f,
+        AmbientLightColor = new Color("4d5a6b"),
+        TonemapMode = Godot.Environment.ToneMapper.Filmic,
+        FogEnabled = true,
+        FogMode = Godot.Environment.FogModeEnum.Depth,
+        FogDepthBegin = 1200,
+        FogDepthEnd = 7500,
+        FogLightColor = new Color("a5b0b8"),
+        FogSkyAffect = 0,
+    };
+
+    private readonly ConfigFile _settings = new();
+    private CancellationTokenSource _work = new();
+    private bool _spa;
+
     public override void _Ready()
     {
-        AddChild(new WorldEnvironment
-        {
-            Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Sky,
-                Sky = new Sky { SkyMaterial = new ProceduralSkyMaterial() },
-                AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            },
-        });
-        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-50, 35, 0), ShadowEnabled = true });
-        AddChild(new MeshInstance3D
-        {
-            Mesh = new PlaneMesh { Size = new Vector2(400, 400) },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("6d8c4c"), Roughness = 1 },
-        });
+        var args = OS.GetCmdlineUserArgs()
+            .Select(a => a.TrimStart('-').Split('=', 2))
+            .ToDictionary(a => a[0], a => a.Length > 1 ? a[1] : "");
 
-        var camera = new Camera3D { Position = new Vector3(0, 12, 40) };
-        AddChild(camera);
-        camera.LookAt(new Vector3(0, 2, 0));
+        AddChild(new WorldEnvironment { Environment = _environment });
+        AddChild(_sun);
+        AddChild(_view);
+        AddChild(_camera);
+        AddChild(_car);
+        AddChild(_screen);
 
-        var random = new SeededRandom("stage 1");
-        var label = new Label { Text = $"Track Generator: core library connected ({random.Next():F4})", Position = new Vector2(24, 20) };
-        label.AddThemeFontSizeOverride("font_size", 22);
-        AddChild(label);
-        GD.Print(label.Text);
+        _settings.Load(SettingsFile);
+        int saved = _settings.GetValue("graphics", "quality", (int)Quality.Medium).AsInt32();
+        var quality = args.TryGetValue("quality", out string? asked)
+            ? Enum.Parse<Quality>(asked, ignoreCase: true)
+            : (Quality)Math.Clamp(saved, 0, 2);
+        BuildScreen(quality);
+        SetQuality(quality);
 
-        // Used by automated checks: Main.tscn -- --screenshot=C:/path/image.png
-        string? shot = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--screenshot=", StringComparison.Ordinal));
-        if (shot is not null)
+        _panel.Seed = args.GetValueOrDefault("seed", "1");
+        Start(spa: args.ContainsKey("spa"));
+        RunChecks(args);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_view.Model is not null)
         {
-            SaveScreenshot(shot["--screenshot=".Length..]);
+            _car.Place(_view.Model, _camera.CarDistance);
+        }
+
+        string mode = _camera.Riding
+            ? $"Riding at {_camera.RideSpeed * 3.6:F0} km/h (fly to stop)"
+            : $"Fly speed {_camera.FlySpeed:F0} m/s";
+        _status.Text = $"{Engine.GetFramesPerSecond():F0} fps    {mode}\n{Help}";
+    }
+
+    public override void _UnhandledInput(InputEvent input)
+    {
+        switch (input)
+        {
+            case InputEventKey { Pressed: true, Echo: false } key:
+                OnKey(key.PhysicalKeycode);
+                break;
+            case InputEventJoypadButton { Pressed: true } button:
+                OnButton(button.ButtonIndex);
+                break;
+            case InputEventMouseButton { Pressed: true }:
+                GetViewport().GuiReleaseFocus(); // clicking the view stops typing in the seed box
+                break;
         }
     }
 
-    private async void SaveScreenshot(string path)
-    {
-        for (int i = 0; i < 10; i++)
-        {
-            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        }
+    public override void _ExitTree() => _work.Cancel();
 
-        Error result = GetViewport().GetTexture().GetImage().SavePng(path);
-        GD.Print($"Screenshot: {result}");
-        GetTree().Quit(result == Error.Ok ? 0 : 1);
+    private void OnKey(Key key)
+    {
+        switch (key)
+        {
+            case Key.F:
+                _camera.Overview();
+                break;
+            case Key.Period:
+                _camera.StepCorner(1);
+                break;
+            case Key.Comma:
+                _camera.StepCorner(-1);
+                break;
+            case Key.R:
+                _camera.ToggleRide();
+                break;
+            case Key.N:
+                NewTrack();
+                break;
+            case Key.H:
+                _screen.Visible = !_screen.Visible;
+                break;
+            case Key.F11:
+                bool full = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen;
+                DisplayServer.WindowSetMode(full ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Fullscreen);
+                break;
+        }
+    }
+
+    private void OnButton(JoyButton button)
+    {
+        switch (button)
+        {
+            case JoyButton.DpadRight:
+                _camera.StepCorner(1);
+                break;
+            case JoyButton.DpadLeft:
+                _camera.StepCorner(-1);
+                break;
+            case JoyButton.DpadUp:
+                _camera.Overview();
+                break;
+            case JoyButton.X:
+                _camera.ToggleRide();
+                break;
+            case JoyButton.Y:
+                NewTrack();
+                break;
+        }
+    }
+
+    private void BuildScreen(Quality quality)
+    {
+        _panel.Build(quality, hasSpa: Godot.FileAccess.FileExists(SpaFile));
+        _panel.Position = new Vector2(16, 16);
+        _panel.Changed += () => Start(spa: false);
+        _panel.NewTrack += NewTrack;
+        _panel.SpaPressed += () => Start(spa: !_spa);
+        _panel.ColourChanged += _view.SetColour;
+        _panel.LineToggled += _view.ShowLine;
+        _panel.NumbersToggled += _view.ShowNumbers;
+        _panel.QualityChanged += q =>
+        {
+            SetQuality(q);
+            _settings.SetValue("graphics", "quality", (int)q);
+            _settings.Save(SettingsFile);
+        };
+        _screen.AddChild(_panel);
+
+        _map.Camera = _camera;
+        _map.Clicked += _camera.MoveOver;
+        _screen.AddChild(_map);
+        _map.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight, Control.LayoutPresetMode.KeepSize, 16);
+
+        _status.HorizontalAlignment = HorizontalAlignment.Right;
+        _status.GrowVertical = Control.GrowDirection.Begin;
+        _status.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _status.AddThemeConstantOverride("outline_size", 5);
+        _status.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.7f));
+        _screen.AddChild(_status);
+        _status.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide, Control.LayoutPresetMode.Minsize, 14);
+    }
+
+    private void NewTrack()
+    {
+        _panel.Seed = (GD.Randi() % 1_000_000).ToString();
+        Start(spa: false);
+    }
+
+    /// <summary>Generates in the background, so the view never freezes. A newer request replaces an older one.</summary>
+    private async void Start(bool spa)
+    {
+        _work.Cancel();
+        _work = new CancellationTokenSource();
+        var (seed, weights, cancel) = (_panel.Seed, _panel.Weights, _work.Token);
+        string? survey = spa ? Godot.FileAccess.GetFileAsString(SpaFile) : null;
+        _panel.SetBusy(true);
+        try
+        {
+            var clock = Stopwatch.StartNew();
+            var model = await Task.Run(() => CreateModel(seed, weights, survey, cancel), cancel);
+            cancel.ThrowIfCancellationRequested();
+            if (model is null)
+            {
+                _panel.ShowNote("No track fits these settings. Try a longer lap or fewer corners.");
+            }
+            else
+            {
+                double ready = clock.Elapsed.TotalMilliseconds;
+                _spa = spa;
+                _view.Display(model);
+                _camera.SetModel(model);
+                _map.SetTrack(model.Track);
+                _panel.ShowFacts(model.Track, spa);
+                GD.Print($"{model.Track.Name}: {ready:F0} ms in the background, {clock.Elapsed.TotalMilliseconds - ready:F0} ms to show");
+            }
+
+            _panel.SetBusy(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Replaced by a newer request, which now owns the progress bar.
+        }
+        catch (Exception problem)
+        {
+            GD.PushError(problem.ToString());
+            _panel.SetBusy(false);
+            _panel.ShowNote("Something went wrong while making this track.");
+        }
+    }
+
+    private static TrackModel? CreateModel(string seed, TrackWeights weights, string? survey, CancellationToken cancel)
+    {
+        var track = survey is null ? TrackGenerator.Generate(seed, weights, cancel) : SurveyedCircuit.Load(survey);
+        return track is null ? null : TrackMeshBuilder.Build(track, cancel);
+    }
+
+    private void SetQuality(Quality quality)
+    {
+        var view = GetViewport();
+        view.Msaa3D = quality switch
+        {
+            Quality.Low => Viewport.Msaa.Disabled,
+            Quality.Medium => Viewport.Msaa.Msaa2X,
+            _ => Viewport.Msaa.Msaa4X,
+        };
+        view.ScreenSpaceAA = quality == Quality.Low ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
+        view.Scaling3DScale = quality == Quality.Low ? 0.8f : 1;
+        _sun.ShadowEnabled = quality != Quality.Low;
+        _sun.DirectionalShadowMode = quality == Quality.High
+            ? DirectionalLight3D.ShadowMode.Parallel4Splits
+            : DirectionalLight3D.ShadowMode.Parallel2Splits;
+        _sun.DirectionalShadowMaxDistance = quality == Quality.High ? 900 : 450;
+        _environment.SsaoEnabled = quality == Quality.High;
     }
 }

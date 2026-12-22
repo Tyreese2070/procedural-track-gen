@@ -2,6 +2,8 @@
   <!-- Plain C#: this project must never reference Godot. -->
   <PropertyGroup>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Godot runs the Debug build, and generating is several times slower without this. -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="TrackGen.Core.Tests" />
