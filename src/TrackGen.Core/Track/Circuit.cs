@@ -1,3 +1,4 @@
+using TrackGen.Core.Editing;
 using TrackGen.Core.Generation;
 using TrackGen.Core.Land;
 
@@ -20,6 +21,12 @@ public sealed class CornerInfo
     public double Radius { get; init; }
 
     public CornerModule Module { get; init; }
+
+    /// <summary>Road width asked for by hand, in metres.</summary>
+    public double? Width { get; init; }
+
+    /// <summary>Lean asked for by hand, in degrees towards the inside.</summary>
+    public double? Bank { get; init; }
 
     public double ApproachSpeed { get; set; }
 
@@ -68,6 +75,9 @@ public sealed class Circuit
 
     /// <summary>The editable layout this came from. Empty for surveyed circuits.</summary>
     public IReadOnlyList<LayoutElement> Elements { get; internal set; } = [];
+
+    /// <summary>What an edited track was built from. Null for tracks that were never edited.</summary>
+    public TrackDesign? Design { get; internal set; }
 
     public string Name { get; internal set; } = "";
 
