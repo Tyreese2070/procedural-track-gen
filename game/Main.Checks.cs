@@ -7,6 +7,7 @@ namespace TrackGen.Game;
 /// <summary>
 /// Automated checks from the command line, after "--":
 /// --seed=1 --spa --quality=high --view=corner:3 (or ride, or at:250:9) --colour=speed --screenshot=C:/file.png --benchmark --controls
+/// --time=evening picks the light, --clean hides everything but the scene
 /// --edit=4 selects a corner, --edit=draw opens the drawing page, --editing checks all the editing tools
 /// </summary>
 public partial class Main
@@ -26,6 +27,13 @@ public partial class Main
         if (args.TryGetValue("colour", out string? colour))
         {
             _view.SetColour(Enum.Parse<RoadColour>(colour, ignoreCase: true));
+        }
+
+        if (args.ContainsKey("clean"))
+        {
+            _screen.Visible = false;
+            _view.ShowLine(false);
+            _view.ShowNumbers(false);
         }
 
         string view = args.GetValueOrDefault("view", "");

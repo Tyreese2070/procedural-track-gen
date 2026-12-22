@@ -40,6 +40,12 @@ public enum MeshKind
 public sealed record MeshData(
     MeshKind Kind, string Name, float[] Positions, float[] Normals, float[] Edges, float[] Data, int[] Indices)
 {
+    /// <summary>
+    /// Road only, four per vertex: the racing line in metres from the left edge, how hard tyres work there (0 to 1),
+    /// how hard cars brake there (0 to 1), and metres along the lap.
+    /// </summary>
+    public float[] Wear { get; init; } = [];
+
     public int VertexCount => Positions.Length / 3;
 }
 

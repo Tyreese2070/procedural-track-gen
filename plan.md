@@ -158,9 +158,9 @@ One desktop program: generate a circuit, drive it, edit it.
 
 ### Stage 11: Graphics and scenery (before stage 6)
 The aim: from the cockpit, a generated track looks like a good Assetto Corsa mod track. Not photo-real.
-- 11.0 The F1 model from Blender replaces the box car. Turning wheels and steering wheel. Same physics.
-- 11.1 Light and sky: sky photos with a matching sun, better shadows, haze, and a time-of-day choice (midday, evening, overcast).
-- 11.2 Surfaces: real textures, a rubbered racing line, skid marks, patches and seams, worn edges.
+- 11.0 (done) The F1 model from Blender replaces the box car. Turning wheels and steering wheel. Same physics.
+- 11.1 (done) Light and sky: sky photos with a matching sun, better shadows, haze, and a time-of-day choice (midday, evening, overcast).
+- 11.2 (done) Surfaces: real textures, a rubbered racing line, skid marks, patches and seams, worn edges.
 - **Checkpoint A:** compare with Assetto Corsa from the cockpit.
 - 11.3 Grass near the road, then bushes and forests placed by rules.
 - 11.4 Trackside: catch fencing, tyre walls, braking boards, marshal posts, light gantry, advert boards with made-up brands, service roads.

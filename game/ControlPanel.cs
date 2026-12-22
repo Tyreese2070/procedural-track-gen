@@ -75,6 +75,8 @@ public partial class ControlPanel : PanelContainer
 
     public event Action<Quality>? QualityChanged;
 
+    public event Action<TimeOfDay>? TimeChanged;
+
     public event Action<bool>? RumbleToggled;
 
     public event Action<bool>? TriggersToggled;
@@ -97,7 +99,7 @@ public partial class ControlPanel : PanelContainer
 
     public void SetBusy(bool busy) => _busy.Modulate = busy ? Colors.White : Colors.Transparent;
 
-    public void Build(Quality quality, bool hasSpa, bool rumble, bool triggers, double loudness)
+    public void Build(Quality quality, TimeOfDay time, bool hasSpa, bool rumble, bool triggers, double loudness)
     {
         var seedRow = new HBoxContainer();
         seedRow.AddChild(Ui.Text("Seed"));
@@ -137,6 +139,7 @@ public partial class ControlPanel : PanelContainer
         _rows.AddChild(_note);
         _rows.AddChild(new HSeparator());
         _rows.AddChild(Ui.Choice("Road colour", RoadColour.Tarmac, c => ColourChanged?.Invoke(c)));
+        _rows.AddChild(Ui.Choice("Time of day", time, t => TimeChanged?.Invoke(t)));
         _rows.AddChild(Ui.Choice("Graphics", quality, q => QualityChanged?.Invoke(q)));
         _rows.AddChild(Ui.Slider("Sound", loudness, 0, 1, 0.05, v => LoudnessChanged?.Invoke(v)));
         _rows.AddChild(Ui.Pair(

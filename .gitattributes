@@ -1,3 +1,8 @@
 * text=auto eol=lf
 *.png binary
 *.glb binary
+game/Assets/**/*.glb filter=lfs diff=lfs merge=lfs -text
+game/Assets/**/*.png filter=lfs diff=lfs merge=lfs -text
+game/Assets/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+game/Assets/**/*.hdr filter=lfs diff=lfs merge=lfs -text
+game/Assets/**/*.exr filter=lfs diff=lfs merge=lfs -text

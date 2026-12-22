@@ -34,26 +34,7 @@ public partial class Main : Node3D
     private readonly TrackMap _map = new() { Size = new Vector2(280, 220) };
     private readonly CanvasLayer _screen = new();
     private readonly Label _status = Ui.Text("");
-    private readonly DirectionalLight3D _sun = new() { RotationDegrees = new Vector3(-24, 40, 0), LightEnergy = 1.5f, LightColor = new Color("fff1dc") };
-    private readonly Godot.Environment _environment = new()
-    {
-        BackgroundMode = Godot.Environment.BGMode.Sky,
-        Sky = new Sky
-        {
-            SkyMaterial = new ProceduralSkyMaterial { GroundHorizonColor = new Color("a5b0b8"), GroundBottomColor = new Color("8d989f") },
-        },
-        AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-        AmbientLightSkyContribution = 0.6f,
-        AmbientLightColor = new Color("4d5a6b"),
-        TonemapMode = Godot.Environment.ToneMapper.Filmic,
-        FogEnabled = true,
-        FogMode = Godot.Environment.FogModeEnum.Depth,
-        FogDepthBegin = 1200,
-        FogDepthEnd = 7500,
-        FogLightColor = new Color("a5b0b8"),
-        FogSkyAffect = 0,
-    };
-
+    private readonly Daylight _daylight = new();
     private readonly ConfigFile _settings = new();
     private CancellationTokenSource _work = new();
     private bool _spa;
@@ -72,8 +53,7 @@ public partial class Main : Node3D
             .Select(a => a.TrimStart('-').Split('=', 2))
             .ToDictionary(a => a[0], a => a.Length > 1 ? a[1] : "");
 
-        AddChild(new WorldEnvironment { Environment = _environment });
-        AddChild(_sun);
+        AddChild(_daylight);
         AddChild(_view);
         AddChild(_camera);
         AddChild(_car);
@@ -85,7 +65,11 @@ public partial class Main : Node3D
         var quality = args.TryGetValue("quality", out string? asked)
             ? Enum.Parse<Quality>(asked, ignoreCase: true)
             : (Quality)Math.Clamp(saved, 0, 2);
-        BuildScreen(quality);
+        var time = args.TryGetValue("time", out string? hour)
+            ? Enum.Parse<TimeOfDay>(hour, ignoreCase: true)
+            : (TimeOfDay)Math.Clamp(_settings.GetValue("graphics", "time", 0).AsInt32(), 0, 2);
+        BuildScreen(quality, time);
+        _daylight.Show(time);
         SetQuality(quality);
 
         _panel.Seed = args.GetValueOrDefault("seed", "1");
@@ -222,13 +206,13 @@ public partial class Main : Node3D
         }
     }
 
-    private void BuildScreen(Quality quality)
+    private void BuildScreen(Quality quality, TimeOfDay time)
     {
         bool rumble = _settings.GetValue("controller", "rumble", true).AsBool();
         bool triggers = _settings.GetValue("controller", "triggers", true).AsBool();
         _drive.Audio.Loudness = Math.Clamp(_settings.GetValue("sound", "loudness", 0.7).AsDouble(), 0, 1);
         (_drive.Rumble, _drive.TriggerEffects) = (rumble ? 1 : 0, triggers);
-        _panel.Build(quality, hasSpa: Godot.FileAccess.FileExists(SpaFile), rumble, triggers, _drive.Audio.Loudness);
+        _panel.Build(quality, time, hasSpa: Godot.FileAccess.FileExists(SpaFile), rumble, triggers, _drive.Audio.Loudness);
         _panel.LoudnessChanged += v =>
         {
             _drive.Audio.Loudness = v;
@@ -255,6 +239,11 @@ public partial class Main : Node3D
         _panel.ColourChanged += _view.SetColour;
         _panel.LineToggled += _view.ShowLine;
         _panel.NumbersToggled += _view.ShowNumbers;
+        _panel.TimeChanged += t =>
+        {
+            _daylight.Show(t);
+            Remember("graphics", "time", (int)t);
+        };
         _panel.QualityChanged += q =>
         {
             SetQuality(q);
@@ -380,11 +369,6 @@ public partial class Main : Node3D
         };
         view.ScreenSpaceAA = quality == Quality.Low ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
         view.Scaling3DScale = quality == Quality.Low ? 0.8f : 1;
-        _sun.ShadowEnabled = quality != Quality.Low;
-        _sun.DirectionalShadowMode = quality == Quality.High
-            ? DirectionalLight3D.ShadowMode.Parallel4Splits
-            : DirectionalLight3D.ShadowMode.Parallel2Splits;
-        _sun.DirectionalShadowMaxDistance = quality == Quality.High ? 900 : 450;
-        _environment.SsaoEnabled = quality == Quality.High;
+        _daylight.SetQuality(quality);
     }
 }

@@ -96,7 +96,6 @@ public partial class DriveMode : Node3D
     {
         Active = false;
         QuietController();
-        _body.ShowDriver(true);
         _body.Steer(0);
     }
 
@@ -160,8 +159,8 @@ public partial class DriveMode : Node3D
 
         var pose = Pose(_before, _car.State, _spare / Car.StepTime);
         _body.GlobalTransform = pose;
+        _body.Roll(Paused ? 0 : _car.State.Forward * delta);
         _body.Steer((float)_car.State.Steer);
-        _body.ShowDriver(_view != View.Cockpit);
         MoveCamera(pose, (float)delta);
     }
 
@@ -241,8 +240,8 @@ public partial class DriveMode : Node3D
         {
             bool cockpit = _view == View.Cockpit;
             _camera.GlobalTransform = pose * new Transform3D(
-                new Basis(Vector3.Right, cockpit ? -0.03f : -0.1f), cockpit ? new Vector3(0, 0.78f, -0.05f) : new Vector3(0, 1.2f, 0.55f));
-            _camera.Fov = cockpit ? 68 : 62;
+                new Basis(Vector3.Right, cockpit ? -0.1f : -0.1f), cockpit ? new Vector3(0, 0.79f, 0.1f) : new Vector3(0, 1.2f, 0.55f));
+            _camera.Fov = cockpit ? 64 : 62;
             return;
         }
 

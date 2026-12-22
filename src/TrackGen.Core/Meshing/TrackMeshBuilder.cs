@@ -46,19 +46,38 @@ public static partial class TrackMeshBuilder
         const int Columns = 8;
         int rows = Math.Max(1, (int)Math.Ceiling((to - from) / RoadStep));
         var strip = new StripBuilder(rows + 1, Columns + 1);
+        var wear = new List<float>((rows + 1) * (Columns + 1) * 4);
         for (int r = 0; r <= rows; r++)
         {
             double s = from + ((to - from) * r / rows);
             var p = curve.At(s);
+            var (work, braking) = TyreWork(track, curve, s);
             double speed = curve.Read(track.Speed, s), width = p.WidthLeft + p.WidthRight;
             for (int c = 0; c <= Columns; c++)
             {
                 double across = width * c / Columns;
                 strip.Add(p, across - p.WidthLeft, p.HeightAcross(across - p.WidthLeft), RoadSlope(p), across, width - across, speed, p.Grade);
+                wear.AddRange([(float)(p.WidthLeft + curve.Read(track.LineOffset, s)), work, braking, (float)s]);
             }
         }
 
-        return strip.Build(MeshKind.Road, name);
+        return strip.Build(MeshKind.Road, name) with { Wear = [.. wear] };
+    }
+
+    /// <summary>How hard tyres work and cars brake around here, from 0 to 1. Averaged, because rubber builds up gradually.</summary>
+    private static (float Work, float Braking) TyreWork(Circuit track, TrackCurve curve, double s)
+    {
+        const double Hard = 38;
+        const int Reach = 4;
+        double work = 0, braking = 0;
+        for (int i = -Reach; i <= Reach; i++)
+        {
+            double at = s + (i * 8), speed = curve.Read(track.Speed, at), push = curve.Read(track.Acceleration, at);
+            work += Math.Min(1, Maths.Hypot(speed * speed * curve.Read(track.LineCurvature, at), push) / Hard);
+            braking += Math.Clamp(-push / Hard, 0, 1);
+        }
+
+        return ((float)(work / ((2 * Reach) + 1)), (float)(braking / ((2 * Reach) + 1)));
     }
 
     private static (double X, double Y) RoadSlope(in TrackPoint p) =>

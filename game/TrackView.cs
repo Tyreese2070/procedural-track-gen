@@ -15,12 +15,12 @@ public enum RoadColour
 /// <summary>Shows a finished track model. All the shapes are worked out in the core library.</summary>
 public partial class TrackView : Node3D
 {
-    private readonly ShaderMaterial _road = Load("road");
-    private readonly ShaderMaterial _land = Load("land");
+    private readonly ShaderMaterial _road = Load("road", "asphalt");
+    private readonly ShaderMaterial _land = Load("land", "grass");
     private readonly ShaderMaterial _line = Load("racing_line");
-    private readonly ShaderMaterial _kerb = Load("kerb");
-    private readonly ShaderMaterial _runoff = Load("runoff");
-    private readonly ShaderMaterial _barrier = Load("barrier");
+    private readonly ShaderMaterial _kerb = Load("kerb", "concrete");
+    private readonly ShaderMaterial _runoff = Load("runoff", "gravel", "asphalt", "grass");
+    private readonly ShaderMaterial _barrier = Load("barrier", "concrete");
     private readonly ShaderMaterial _garage = Load("garage");
     private readonly StandardMaterial3D _paint = new() { AlbedoColor = new Color(0.9f, 0.9f, 0.9f), Roughness = 0.8f };
     private Node3D? _lines;
@@ -137,8 +137,15 @@ public partial class TrackView : Node3D
             arrays[(int)Mesh.ArrayType.TexUV2] = Pairs(data.Data);
         }
 
+        Mesh.ArrayFormat format = 0;
+        if (data.Wear.Length > 0)
+        {
+            arrays[(int)Mesh.ArrayType.Custom0] = data.Wear;
+            format = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
+        }
+
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: format);
         return mesh;
     }
 
@@ -164,7 +171,21 @@ public partial class TrackView : Node3D
         return result;
     }
 
-    private static ShaderMaterial Load(string name) => new() { Shader = GD.Load<Shader>($"res://Shaders/{name}.gdshader") };
+    /// <param name="name">The shader.</param>
+    /// <param name="surfaces">The photo textures it uses, such as "grass".</param>
+    private static ShaderMaterial Load(string name, params string[] surfaces)
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>($"res://Shaders/{name}.gdshader") };
+        foreach (string surface in surfaces)
+        {
+            foreach (string part in (string[])["colour", "normal", "rough"])
+            {
+                material.SetShaderParameter($"{surface}_{part}", GD.Load<Texture2D>($"res://Assets/textures/{surface}_{part}.jpg"));
+            }
+        }
+
+        return material;
+    }
 }
 
 internal static class TrackModelExtensions
