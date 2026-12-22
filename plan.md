@@ -127,7 +127,7 @@ One desktop program: generate a circuit, drive it, edit it.
 - **Done when:** you can finish timed laps on a generated track and on Spa.
 
 ### Stage 5: Controller feedback (checkpoint)
-- 5.1 Rumble for grass, bumps, sliding, lock-ups, wheelspin and gear changes.
+- 5.1 Fine haptics through the DualSense's own motors (USB): grip building up, front sliding, a warning before a spin, braking, grass and bumps. Plain rumble otherwise.
 - 5.2 DualSense adaptive triggers: resistance, with pulses for too much brake or throttle.
 - 5.3 Switches for both. Kerb rumble follows with the kerbs in stage 7.
 - **Done when:** you say the feedback helps and is not tiring.

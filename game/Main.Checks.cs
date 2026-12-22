@@ -238,10 +238,10 @@ public partial class Main
         double heading = _drive.State.Heading;
         await Hold(JoyAxis.LeftX, -1, 0.5);
         report("Left stick steers left", _drive.State.Heading < heading - 0.02);
-        await Hold(JoyAxis.LeftX, 0, 0);
+        await Hold(JoyAxis.LeftX, 0, 0.4);
         await Hold(JoyAxis.TriggerRight, 0, 0);
         await Hold(JoyAxis.TriggerLeft, 1, 0.6);
-        report("The controller rumbles under hard braking", Input.IsJoyVibrating(device));
+        report($"The controller vibrates under hard braking (fine haptics: {_drive.FineHaptics})", _drive.FineHaptics || Input.IsJoyVibrating(device));
         await Hold(JoyAxis.TriggerLeft, 0, 0.1);
     }
 

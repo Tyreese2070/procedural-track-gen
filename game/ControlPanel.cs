@@ -124,7 +124,7 @@ public partial class ControlPanel : PanelContainer
             Ui.Check("Racing line", true, on => LineToggled?.Invoke(on)),
             Ui.Check("Corner numbers", true, on => NumbersToggled?.Invoke(on))));
         _rows.AddChild(Ui.Pair(
-            Ui.Check("Rumble", rumble, on => RumbleToggled?.Invoke(on)),
+            Ui.Check("Vibration", rumble, on => RumbleToggled?.Invoke(on)),
             Ui.Check("Trigger effects", triggers, on => TriggersToggled?.Invoke(on))));
     }
 

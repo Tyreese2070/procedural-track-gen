@@ -68,13 +68,16 @@ Saved tracks are `.track` files. The program suggests a `Track Generator` folder
 
 | You feel | It means |
 |---|---|
-| Brake trigger pulses | Too much brake for the grip you have |
-| Throttle trigger pulses | Wheelspin |
-| Light buzz | The tyres are sliding |
-| Heavy rumble | Grass or a bump |
-| Short kick | Gear change up |
+| A hum that grows, more in one hand | Grip in use. The stronger side is the outside of the corner |
+| The hum breaks up into a rough scrub | The front is sliding wide |
+| Heavy, slow beats in both hands | The back is about to step out |
+| A low push while braking | How hard you are slowing |
+| Brake trigger judders | Locking up: ease off a little |
+| Throttle trigger buzzes | Wheelspin |
+| Rough rumble | Grass |
+| Short knock | Gear change up, or a bump |
 
-Rumble and trigger effects can be switched off in the side panel. The trigger effects need a DualSense on Windows.
+Vibration and trigger effects can be switched off in the side panel. The full effects need a DualSense on Windows with a USB cable. Without the cable, or with another controller, you get simpler rumble.
 
 ## Car data
 

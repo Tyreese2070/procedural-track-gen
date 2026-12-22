@@ -308,7 +308,7 @@ public class VehicleTests(ITestOutputHelper output)
     }
 
     /// <summary>A flat 20 km circle, so big that it is almost straight.</summary>
-    private static (Circuit Track, TrackCurve Curve, TrackSurface Surface) Flat(double width = 7)
+    internal static (Circuit Track, TrackCurve Curve, TrackSurface Surface) Flat(double width = 7)
     {
         const int Count = 5000;
         const double Spacing = 4, Radius = Count * Spacing / (2 * Math.PI);

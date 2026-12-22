@@ -13,6 +13,8 @@ public partial class DriveMode : Node3D
     private readonly Camera3D _camera = new() { Near = 0.08f, Far = 9000 };
     private readonly CarModel _body;
     private readonly DualSense _triggers = new();
+    private readonly HapticSynth _synth = new();
+    private readonly HapticSpeaker _motors;
     private CarHaptics _haptics = new();
     private TrackModel? _model;
     private Car? _car;
@@ -29,6 +31,8 @@ public partial class DriveMode : Node3D
     public DriveMode(CarModel body)
     {
         _body = body;
+        _motors = new HapticSpeaker(_synth.Render);
+        _motors.Start();
         AddChild(_camera);
     }
 
@@ -47,7 +51,10 @@ public partial class DriveMode : Node3D
     /// <summary>Lets the computer drive. Used by automated checks.</summary>
     public bool Automatic { get; set; }
 
-    /// <summary>Rumble strength from 0 (off) to 1.</summary>
+    /// <summary>True when the controller's fine haptic motors are in use, instead of plain rumble.</summary>
+    public bool FineHaptics => _motors.Playing;
+
+    /// <summary>Vibration strength from 0 (off) to 1.</summary>
     public float Rumble { get; set; } = 1;
 
     public bool TriggerEffects { get; set; } = true;
@@ -124,7 +131,11 @@ public partial class DriveMode : Node3D
         else
         {
             var output = _haptics.Update(_car, Math.Min(delta, 0.1));
-            Pad.Vibrate((float)output.Fine * Rumble, (float)output.Deep * Rumble);
+            _synth.Set(output, Rumble);
+
+            // Plain rumble would take the motors over, so only use it when the fine haptics are not there.
+            float rumble = FineHaptics ? 0 : Rumble;
+            Pad.Vibrate((float)output.FineRumble * rumble, (float)output.DeepRumble * rumble);
             _triggers.SetTriggers(TriggerEffects ? output.Brake : default, TriggerEffects ? output.Throttle : default);
         }
 
@@ -138,6 +149,7 @@ public partial class DriveMode : Node3D
     public override void _ExitTree()
     {
         Pad.Vibrate(0, 0);
+        _motors.Dispose();
         _triggers.Dispose();
     }
 
@@ -153,6 +165,7 @@ public partial class DriveMode : Node3D
     private void QuietController()
     {
         Pad.Vibrate(0, 0);
+        _synth.Set(default, 0);
         _triggers.SetTriggers(default, default);
     }
 
