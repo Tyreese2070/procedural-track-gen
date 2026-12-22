@@ -1,15 +1,19 @@
 # Procedural Track Generator
 
-Generates purpose-built style race circuits from a seed and a set of weights, sites them on hilly land, and works out a racing line and lap time.
+A Windows program that generates race circuits in the style of purpose-built tracks, and lets you drive and edit them.
 
-The main program is being built in Godot and C#. See `plan.md` for progress. The finished 2D browser concept is in `concept/`: open `concept/index.html`, nothing to install.
+- **Generate:** a seed and a few sliders give a full circuit on hilly land, with kerbs, runoff, barriers, a pit lane and scenery. The same seed and sliders always give the same track.
+- **Drive:** an F1-style car with lap timing, engine sound and PS5 controller feedback.
+- **Edit:** drag corners, reshape them, lock the ones you like and regenerate the rest, or draw a lap by hand.
+- **Save:** keep tracks as files that later versions can still open.
+
+Built with Godot and C#. `plan.md` has the design and what may come next. The original 2D browser concept is in `concept/`: open `concept/index.html`, nothing to install.
 
 ## Set up a computer
 
 1. Install the [.NET SDK 10](https://dotnet.microsoft.com/download) (10.0.201 or a later 10.0 version).
 2. Download [Godot 4.8, .NET version](https://godotengine.org/download). It can live anywhere.
 3. Open `game/project.godot` in Godot and press F5.
-
 
 ## Making a normal program
 
@@ -28,7 +32,7 @@ The main program is being built in Godot and C#. See `plan.md` for progress. The
 | `src/TrackGen.Core` | Generator, land, racing line and car physics. Plain C#, never uses Godot |
 | `game` | Godot project: display, menus and input |
 | `tests` | Automated tests |
-| `tools` | Exports reference data from the browser version |
+| `tools` | Builds the program, and prepares models, pictures and test data |
 | `concept` | 2D browser version, kept as the reference |
 
 ## Controls
@@ -59,6 +63,7 @@ The main program is being built in Godot and C#. See `plan.md` for progress. The
 | Change camera | C | Square |
 | Back onto the track | Backspace | Triangle |
 | Sound on or off | M | |
+| Change engine sound | V | |
 | Restart from the grid | R | Create |
 | Stop driving | Esc | Options |
 | Edit where the car is | Tab | D-pad down |
@@ -97,7 +102,7 @@ Saved tracks are `.track` files. The program suggests a `Track Generator` folder
 | Gravel | Little grip and slows you a lot |
 | Grass | Little grip |
 | Barriers | You scrape along them and lose speed, with no damage |
-| Pit lane | Leaves and rejoins on the start straight. An 80 km/h limiter works by itself |
+| Pit lane | Leaves before the last corner and rejoins after turn 1 where there is room, otherwise on the start straight. An 80 km/h limiter works by itself |
 
 Generated tracks also vary in width and have banked corners. Real Spa keeps its surveyed widths, and has no banking or pit lane.
 
@@ -141,3 +146,7 @@ Vibration and trigger effects can be switched off in the side panel. The full ef
 ## Car data
 
 The car's grip was fitted to public telemetry of the fastest lap of 2025 Formula 1 qualifying at Spa, provided by [OpenF1](https://openf1.org). Only a few corner speeds are kept, in the tests. This project is not connected with Formula 1.
+
+## Licence
+
+The code and the car model are under the [MIT licence](LICENSE). Textures, skies and plants are public domain (CC0) from Poly Haven: see `game/Assets/SOURCES.md`.
