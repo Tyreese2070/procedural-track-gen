@@ -9,8 +9,9 @@ One desktop program: generate a circuit, drive it, edit it.
 - [x] Stage 4: First drive
 - [x] Stage 5: Controller feedback (checkpoint)
 - [x] Stage 7: Track detail (checkpoint)
-- [ ] Stage 8: Editing (checkpoint)
-- [ ] Stage 6: Judge the layouts (moved after editing)
+- [x] Stage 8: Editing (checkpoint)
+- [ ] Stage 11: Graphics and scenery (two checkpoints, next)
+- [ ] Stage 6: Judge the layouts (moved after graphics)
 - [ ] Stage 9: Assetto Corsa export
 - [ ] Stage 10 (optional): Deeper driving feel
 
@@ -34,7 +35,7 @@ One desktop program: generate a circuit, drive it, edit it.
 - Same seed, weights and generator version always give the same track.
 - Save files keep the full track, so later generator changes never alter saved work.
 
-**Not included for now:** scenery, AI opponents, multiplayer, more cars, wheel support, damage, weather.
+**Not included for now:** AI opponents, multiplayer, more cars, wheel support, damage, weather.
 
 ## 2. Tools and versions
 - **Godot 4.8 .NET** (released 10 December 2026). It is very new, so 4.7.2 is the fallback if we hit engine bugs.
@@ -151,10 +152,26 @@ One desktop program: generate a circuit, drive it, edit it.
 - 8.4 Raise and lower the track, then the land.
 - 8.5 Lock a section and regenerate the rest.
 - 8.6 Draw a track from scratch and clean it into proper corners and straights.
+- Built on corner points joined by straights, so the lap closes by itself and edits stay local.
 - 8.7 Switch between editing and driving at the same spot with one button.
 - **Done when:** you can take a generated track, reshape it, save it, reopen it and drive it.
 
-### Stage 6 (moved after editing): Judge the layouts
+### Stage 11: Graphics and scenery (before stage 6)
+The aim: from the cockpit, a generated track looks like a good Assetto Corsa mod track. Not photo-real.
+- 11.0 The F1 model from Blender replaces the box car. Turning wheels and steering wheel. Same physics.
+- 11.1 Light and sky: sky photos with a matching sun, better shadows, haze, and a time-of-day choice (midday, evening, overcast).
+- 11.2 Surfaces: real textures, a rubbered racing line, skid marks, patches and seams, worn edges.
+- **Checkpoint A:** compare with Assetto Corsa from the cockpit.
+- 11.3 Grass near the road, then bushes and forests placed by rules.
+- 11.4 Trackside: catch fencing, tyre walls, braking boards, marshal posts, light gantry, advert boards with made-up brands, service roads.
+- 11.5 Buildings: pit building and paddock, grandstands at the best corners.
+- 11.6 Terrain types: forest first, then desert and beach, city last. They never change the track.
+- 11.7 Car polish, last: driver, live wheel screen, mirrors.
+- **Checkpoint B:** fly and drive several tracks, then fix what looks wrong.
+- **Rules:** CC0 files or our own models only, sources listed. Large files use Git LFS (free up to 10 GB). Scenery is placed in the core library as named objects so it can be exported later.
+- **Checks:** nothing stands on the road, runoff or pit lane on 100 tracks; same seed, same scenery; laptop at 60 fps or more at 1080p on medium.
+
+### Stage 6 (moved after graphics): Judge the layouts
 - 6.1 You drive about 20 tracks and rate them inside the program, with a note.
 - 6.2 I look for common causes of bad ratings: blind crests, awkward rhythm, corners too close together.
 - 6.3 Fix the generator and re-check. This changes tracks for old seeds, so the generator version goes up.

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using TrackGen.Core.Editing;
 using TrackGen.Core.Generation;
 using TrackGen.Core.Land;
 using TrackGen.Core.Line;
@@ -16,7 +17,7 @@ public static class TrackFile
     public const string Extension = ".track";
 
     /// <summary>Goes up when the file layout changes. Older files must stay readable.</summary>
-    public const int FormatVersion = 2;
+    public const int FormatVersion = 3;
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -62,7 +63,8 @@ public static class TrackFile
                 [.. t.Elements.Select(e => new SavedElement(e.Kind, e.Module, e.Length, e.Angle, e.OriginalAngle, e.Radius, e.MinLength, e.MaxLength))],
                 [.. t.Corners.Select(c => new SavedCorner(c.Name, c.Start, c.End, c.Angle, c.Radius, c.Module))],
                 new SavedRoad(t.X, t.Y, t.Z, t.Curvature, t.Grade, t.WidthRight, t.WidthLeft),
-                new SavedDetail(t.Bank, t.Right.All, t.Left.All, t.Pit)),
+                new SavedDetail(t.Bank, t.Right.All, t.Left.All, t.Pit),
+                t.Design),
             Options);
     }
 
@@ -86,6 +88,12 @@ public static class TrackFile
 
         if (s?.Road?.X is not { Length: > 100 } x || s.Land is null || s.Weights is null || s.Corners is null || s.Elements is null
             || !(s.Length > 0) || !s.Road.All.All(list => list?.Length == x.Length && list.All(double.IsFinite)))
+        {
+            throw new InvalidDataException("This track file is incomplete.");
+        }
+
+        if (s.Design is { } design && (design.Corners.IsDefault || design.Corners.Length < 3 || design.Land is null || design.Weights is null
+            || design.Corners.Any(c => c is null || c.Points.IsDefaultOrEmpty || !(c.Radius > 0))))
         {
             throw new InvalidDataException("This track file is incomplete.");
         }
@@ -114,6 +122,7 @@ public static class TrackFile
             StartLine = s.StartLine,
             Earthworks = s.Earthworks,
             Elements = [.. s.Elements.Select(ToElement)],
+            Design = s.Design,
         };
         double[][] into = [track.X, track.Y, track.Z, track.Curvature, track.Grade, track.WidthRight, track.WidthLeft];
         foreach (var (from, to) in s.Road.All.Zip(into))
@@ -162,7 +171,8 @@ public static class TrackFile
     private sealed record Saved(
         int Format, int Generator, string Name, string Seed, TrackWeights Weights, int? RelaxedCorners, LandShape Land,
         int Direction, double Length, double StartStraight, double StartLine, double Earthworks,
-        SavedElement[] Elements, SavedCorner[] Corners, SavedRoad Road, SavedDetail? Detail = null);
+        SavedElement[] Elements, SavedCorner[] Corners, SavedRoad Road, SavedDetail? Detail = null,
+        TrackDesign? Design = null);
 
     private sealed record SavedElement(
         ElementKind Kind, CornerModule Module, double Length, double Angle, double OriginalAngle, double Radius, double MinLength, double MaxLength);

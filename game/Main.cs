@@ -21,7 +21,7 @@ public partial class Main : Node3D
     private const string SettingsFile = "user://settings.cfg";
     private const string Help =
         "Right mouse: look    WASD: fly    Q/E: down/up    Shift: faster    Wheel: fly speed    Middle mouse: orbit\n" +
-        "Enter: drive    F: overview    , and . : previous/next corner    R: ride a lap    N: new track    H: hide panels    F11: full screen";
+        "Enter: drive    Tab: edit    F: overview    , and . : previous/next corner    R: ride a lap    N: new track    H: hide panels    F11: full screen";
 
     private readonly TrackView _view = new();
     private readonly FlyCamera _camera = new() { Near = 0.3f, Far = 9000, Fov = 60, Current = true, ProcessPriority = -1 };
@@ -29,6 +29,8 @@ public partial class Main : Node3D
     private readonly DriveMode _drive;
     private readonly DriveHud _hud;
     private readonly ControlPanel _panel = new();
+    private readonly TrackEditor _editor;
+    private readonly EditPanel _editPanel;
     private readonly TrackMap _map = new() { Size = new Vector2(280, 220) };
     private readonly CanvasLayer _screen = new();
     private readonly Label _status = Ui.Text("");
@@ -60,6 +62,8 @@ public partial class Main : Node3D
     {
         _drive = new DriveMode(_car);
         _hud = new DriveHud(_drive);
+        _editor = new TrackEditor(_camera);
+        _editPanel = new EditPanel(_editor);
     }
 
     public override void _Ready()
@@ -104,6 +108,12 @@ public partial class Main : Node3D
             _car.Place(_view.Model, _camera.CarDistance);
         }
 
+        if (_editor.Active)
+        {
+            _status.Text = $"{Engine.GetFramesPerSecond():F0} fps\n{EditHelp}";
+            return;
+        }
+
         string mode = _camera.Riding
             ? $"Riding at {_camera.RideSpeed * 3.6:F0} km/h (fly to stop)"
             : $"Fly speed {_camera.FlySpeed:F0} m/s";
@@ -115,7 +125,11 @@ public partial class Main : Node3D
         switch (input)
         {
             case InputEventKey { Pressed: true, Echo: false } key:
-                OnKey(key.PhysicalKeycode);
+                if (!_editor.Active || _drive.Active || !OnEditKey(key))
+                {
+                    OnKey(key.PhysicalKeycode);
+                }
+
                 break;
             case InputEventJoypadButton { Pressed: true } button:
                 OnButton(button.ButtonIndex);
@@ -140,6 +154,9 @@ public partial class Main : Node3D
         {
             case Key.Enter:
                 StartDriving();
+                break;
+            case Key.Tab:
+                StartEditing();
                 break;
             case Key.F:
                 _camera.Overview();
@@ -176,8 +193,16 @@ public partial class Main : Node3D
 
         switch (button)
         {
+            case JoyButton.A when _editor.Active:
+                DriveHere();
+                break;
+            case JoyButton.Y when _editor.Active:
+                break; // would throw the edit away
             case JoyButton.A:
                 StartDriving();
+                break;
+            case JoyButton.DpadDown:
+                StartEditing();
                 break;
             case JoyButton.DpadRight:
                 _camera.StepCorner(1);
@@ -224,6 +249,7 @@ public partial class Main : Node3D
         _panel.NewTrack += NewTrack;
         _panel.SpaPressed += () => Start(spa: !_spa);
         _panel.DrivePressed += StartDriving;
+        _panel.EditPressed += StartEditing;
         _panel.SavePressed += AskSave;
         _panel.OpenPressed += AskOpen;
         _panel.ColourChanged += _view.SetColour;
@@ -234,7 +260,10 @@ public partial class Main : Node3D
             SetQuality(q);
             Remember("graphics", "quality", (int)q);
         };
+        BuildEditor();
+        _screen.AddChild(_editor);
         _screen.AddChild(_panel);
+        _screen.AddChild(_editPanel);
         _screen.AddChild(_hud);
 
         _map.Camera = _camera;
@@ -274,7 +303,11 @@ public partial class Main : Node3D
     /// Makes and shows a track. The work happens in the background, so the view never freezes, and a newer request
     /// replaces an older one.
     /// </summary>
-    private async void Show(Func<CancellationToken, Circuit?> make, bool spa, bool opened = false)
+    /// <param name="make">Makes the track, away from the main thread.</param>
+    /// <param name="spa">This is the real Spa.</param>
+    /// <param name="opened">This comes from a file.</param>
+    /// <param name="edited">This is the track being edited, so the camera stays where it is.</param>
+    private async void Show(Func<CancellationToken, Circuit?> make, bool spa, bool opened = false, bool edited = false)
     {
         _work.Cancel();
         _work = new CancellationTokenSource();
@@ -287,7 +320,7 @@ public partial class Main : Node3D
             cancel.ThrowIfCancellationRequested();
             if (model is null)
             {
-                _panel.ShowNote("No track fits these settings. Try a longer lap or fewer corners.");
+                Say("No track fits these settings. Try a longer lap or fewer corners.");
             }
             else
             {
@@ -295,7 +328,18 @@ public partial class Main : Node3D
                 _spa = spa;
                 StopDriving();
                 _view.Display(model);
-                _camera.SetModel(model);
+                if (edited)
+                {
+                    _camera.Refresh(model);
+                    _editor.SetModel(model);
+                    KeepLastEdit(model.Track);
+                }
+                else
+                {
+                    _camera.SetModel(model);
+                    FinishEditing();
+                }
+
                 _map.SetTrack(model.Track);
                 _panel.ShowFacts(model.Track, spa);
                 if (opened)
@@ -315,13 +359,13 @@ public partial class Main : Node3D
         catch (Exception problem) when (opened && problem is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             _panel.SetBusy(false);
-            _panel.ShowNote($"Could not open the track. {problem.Message}");
+            Say($"Could not open the track. {problem.Message}");
         }
         catch (Exception problem)
         {
             GD.PushError(problem.ToString());
             _panel.SetBusy(false);
-            _panel.ShowNote("Something went wrong while making this track.");
+            Say("Something went wrong while making this track.");
         }
     }
 

@@ -39,6 +39,7 @@ The main program is being built in Godot and C#. See `plan.md` for progress. The
 | Overview | F | D-pad up |
 | Ride a lap | R | Square |
 | Start driving | Enter | Cross |
+| Start editing | Tab | D-pad down |
 | New track | N | Triangle |
 | Hide panels | H | |
 | Full screen | F11 | |
@@ -55,6 +56,29 @@ The main program is being built in Godot and C#. See `plan.md` for progress. The
 | Sound on or off | M | |
 | Restart from the grid | R | Create |
 | Stop driving | Esc | Options |
+| Edit where the car is | Tab | D-pad down |
+
+### Editing
+
+The lap always stays closed, and changing a corner only affects the road near it.
+
+| Action | How |
+|---|---|
+| Move a corner or straight | Drag its circle or diamond |
+| Change a corner | Click it, then use the sliders: radius, angle, width, banking, height |
+| Remove a corner | Delete |
+| Raise or lower the road | Page Up, Page Down |
+| Lock or unlock | L, or Shift+click |
+| Replace everything that is not locked | Regenerate unlocked corners. The start straight always stays |
+| Add a corner, chicane or hill | Pick the tool, then click |
+| Draw a lap by hand | Draw a new track |
+| Undo, redo | Ctrl+Z, Ctrl+Y |
+| Save | Ctrl+S |
+| Drive from the selected corner | Tab, or Cross |
+| Pan, zoom | Drag the ground, wheel |
+| Finish | Esc |
+
+Every edit is also kept automatically: **Last edit** in the side panel brings it back. Real Spa cannot be edited.
 
 Saved tracks are `.track` files. The program suggests a `Track Generator` folder in your Documents.
 

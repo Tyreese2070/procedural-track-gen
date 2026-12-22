@@ -56,6 +56,14 @@ internal static class TrackDetailer
             }
         }
 
+        foreach (var c in track.Corners.Where(c => c.Width is not null))
+        {
+            foreach (int i in Samples(track, c.Start - 40, c.End + 40))
+            {
+                width[i] = c.Width!.Value;
+            }
+        }
+
         width = Maths.WrapBlur(Maths.WrapBlur(width, 9), 9);
         for (int i = 0; i < n; i++)
         {
@@ -71,6 +79,14 @@ internal static class TrackDetailer
             double tight = Math.Abs(k) / (Math.Abs(k) + (1.0 / 110));
             return Math.Sign(k) * Math.Tan(6 * tight * Math.PI / 180);
         }).ToArray();
+        foreach (var c in track.Corners.Where(c => c.Bank is not null))
+        {
+            foreach (int i in Samples(track, c.Start - 8, c.End + 8))
+            {
+                bank[i] = Math.Sign(c.Angle) * Math.Tan(c.Bank!.Value * Maths.Degree);
+            }
+        }
+
         Maths.WrapBlur(Maths.WrapBlur(bank, 5), 5).CopyTo(track.Bank, 0);
     }
 
