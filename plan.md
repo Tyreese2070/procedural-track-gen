@@ -8,7 +8,7 @@ One desktop program: generate a circuit, drive it, edit it.
 - [x] Stage 3: Plain 3D track (checkpoint)
 - [x] Stage 4: First drive
 - [x] Stage 5: Controller feedback (checkpoint)
-- [ ] Stage 7: Track detail (checkpoint)
+- [x] Stage 7: Track detail (checkpoint)
 - [ ] Stage 8: Editing (checkpoint)
 - [ ] Stage 6: Judge the layouts (moved after editing)
 - [ ] Stage 9: Assetto Corsa export
