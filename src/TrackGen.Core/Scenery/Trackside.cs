@@ -62,7 +62,7 @@ public sealed partial class Trackside
             step();
         }
 
-        foreach (var prop in all._props.Where(p => p.Kind != PropKind.Building))
+        foreach (var prop in all._props.Where(p => !p.IsCity))
         {
             all.KeepTreesOff(prop);
         }

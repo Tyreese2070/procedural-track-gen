@@ -11,6 +11,8 @@ public static class SketchCleaner
     private const double LeastCurve = 1.0 / 420;
     private const double LeastTurn = 11 * Maths.Degree;
 
+    private const string OneCrossing = "The lap may cross itself once at most, like a figure of eight.";
+
     /// <summary>Cleans up a drawn lap and finds land for it.</summary>
     /// <param name="line">The drawn line in metres, in driving order. The ends are joined.</param>
     /// <param name="weights">Only the elevation matters.</param>
@@ -32,6 +34,11 @@ public static class SketchCleaner
         }
 
         var (x, y) = Even(line);
+        if (Crossings(x, y) > 1)
+        {
+            throw new ArgumentException(OneCrossing);
+        }
+
         var corners = new List<DesignCorner>();
         var middles = new List<MapPoint>();
         var parts = FindCorners(x, y, 175, LeastCurve);
@@ -60,7 +67,7 @@ public static class SketchCleaner
         design = GoesRoundOnce(design) ? design : rough; // where corners run straight into each other, fitting can go wrong
         if (!GoesRoundOnce(design))
         {
-            throw new ArgumentException("The lap may cross itself once at most, like a figure of eight.");
+            throw new ArgumentException(OneCrossing);
         }
 
         design = StartOnLongestStraight(design);
@@ -98,6 +105,23 @@ public static class SketchCleaner
         }
 
         return design;
+    }
+
+    private static int Crossings(double[] x, double[] y)
+    {
+        int n = x.Length, count = 0;
+        double Side(int a, int b, int p) => ((x[b] - x[a]) * (y[p] - y[a])) - ((y[b] - y[a]) * (x[p] - x[a]));
+        for (int i = 0; i < n; i++)
+        {
+            int next = (i + 1) % n;
+            for (int j = i + 2; j < n - (i == 0 ? 1 : 0); j++)
+            {
+                int after = (j + 1) % n;
+                count += Side(i, next, j) * Side(i, next, after) < 0 && Side(j, after, i) * Side(j, after, next) < 0 ? 1 : 0;
+            }
+        }
+
+        return count;
     }
 
     /// <summary>

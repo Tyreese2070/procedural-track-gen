@@ -69,7 +69,7 @@ public partial class PropView : Node3D
         {
             PropKind.AdBoard or PropKind.BridgeSign => Part(0, (p.Variant * 160) + 2, 1024, 156),
             PropKind.BrakeBoard => Part((p.Variant * 341) + 1, 1281, 338, 370),
-            PropKind.Building => new Vector4(p.Variant, (float)p.ScaleX, (float)p.ScaleY, (float)p.ScaleZ),
+            PropKind.Building or PropKind.BuildingRound or PropKind.BuildingRoof => new Vector4(p.Variant, (float)p.ScaleX, (float)p.ScaleY, (float)p.ScaleZ),
             _ => new Vector4(p.Variant, 0, 0, 0),
         };
         return
