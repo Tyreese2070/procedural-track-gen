@@ -151,6 +151,7 @@ One desktop program: generate a circuit, drive it, edit it.
 - 8.4 Raise and lower the track, then the land.
 - 8.5 Lock a section and regenerate the rest.
 - 8.6 Draw a track from scratch and clean it into proper corners and straights.
+- Built on corner points joined by straights, so the lap closes by itself and edits stay local.
 - 8.7 Switch between editing and driving at the same spot with one button.
 - **Done when:** you can take a generated track, reshape it, save it, reopen it and drive it.
 

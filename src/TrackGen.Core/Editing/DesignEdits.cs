@@ -42,6 +42,7 @@ public static class DesignEdits
 
     /// <summary>
     /// Changes how far a corner turns, by moving it out from or in towards the straight line between its neighbours.
+    /// The radius comes down when an arc that long would not fit between them.
     /// </summary>
     /// <param name="design">The design to change.</param>
     /// <param name="index">The corner.</param>
@@ -49,6 +50,11 @@ public static class DesignEdits
     public static TrackDesign SetAngle(TrackDesign design, int index, double degrees)
     {
         double wanted = Math.Clamp(degrees, 5, 175) * Maths.Degree;
+        int n = design.Corners.Length;
+        var corner = design.Corners[index];
+        double space = Math.Min(corner.Points[0].Distance(design.Corners[(index + n - 1) % n].Points[^1]), corner.Points[^1].Distance(design.Corners[(index + 1) % n].Points[0]));
+        double most = Math.Max(MinRadius, 0.5 * space / Math.Tan(Math.Min(wanted, 115 * Maths.Degree) / 2));
+        design = design.With(index, corner with { Radius = Math.Min(corner.Radius, most) });
         var arcs = CornerChain.Solve(design.Corners);
         var apex = CornerChain.Apex(arcs, index);
         double turn = CornerChain.Turn(arcs, index);

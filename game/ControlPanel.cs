@@ -23,6 +23,8 @@ public partial class ControlPanel : PanelContainer
     private readonly HSlider _elevation;
     private readonly Button _spa;
     private readonly Button _save;
+    private readonly Button _edit;
+    private readonly Button _last;
     private readonly Dictionary<HSlider, Action> _relabel = [];
 
     public ControlPanel()
@@ -43,6 +45,9 @@ public partial class ControlPanel : PanelContainer
         _elevation = AddSlider("Elevation", 0, 100, 5, w.Elevation, v => v == 0 ? "Flat" : v < 35 ? "Gentle" : v > 65 ? "Hilly" : "Rolling");
         _spa = Ui.Button("Show real Spa", () => SpaPressed?.Invoke());
         _save = Ui.Button("Save track", () => SavePressed?.Invoke());
+        _edit = Ui.Button("Edit track", () => EditPressed?.Invoke());
+        _last = Ui.Button("Last edit", () => LastEditPressed?.Invoke());
+        _last.TooltipText = "Opens the last track you edited, saved or not";
     }
 
     /// <summary>The seed or a weight changed, so the track needs generating again.</summary>
@@ -53,6 +58,10 @@ public partial class ControlPanel : PanelContainer
     public event Action? SpaPressed;
 
     public event Action? DrivePressed;
+
+    public event Action? EditPressed;
+
+    public event Action? LastEditPressed;
 
     public event Action? SavePressed;
 
@@ -80,6 +89,12 @@ public partial class ControlPanel : PanelContainer
 
     public TrackWeights Weights => new(Math.Round(_length.Value, 1), (int)_corners.Value, _speed.Value, _straights.Value, _elevation.Value);
 
+    /// <summary>There is an automatically saved edit to go back to.</summary>
+    public bool HasLastEdit
+    {
+        set => _last.Visible = value;
+    }
+
     public void SetBusy(bool busy) => _busy.Modulate = busy ? Colors.White : Colors.Transparent;
 
     public void Build(Quality quality, bool hasSpa, bool rumble, bool triggers, double loudness)
@@ -106,12 +121,13 @@ public partial class ControlPanel : PanelContainer
         _save.SizeFlagsHorizontal = open.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         files.AddChild(_save);
         files.AddChild(open);
+        files.AddChild(_last);
         _rows.AddChild(files);
         var drive = Ui.Button("Drive", () => DrivePressed?.Invoke());
         drive.AddThemeStyleboxOverride("normal", Ui.ButtonStyle("2c7a4b"));
         drive.AddThemeStyleboxOverride("hover", Ui.ButtonStyle("359159"));
         drive.AddThemeStyleboxOverride("pressed", Ui.ButtonStyle("23633c"));
-        _rows.AddChild(drive);
+        _rows.AddChild(Ui.Pair(drive, _edit));
         _rows.AddChild(_busy);
 
         _title.AutowrapMode = _note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -145,6 +161,8 @@ public partial class ControlPanel : PanelContainer
             """);
         ShowNote(t.RelaxedCorners is int aimed ? $"{t.Weights?.Corners} corners did not fit, so it aimed for {aimed}." : "");
         _save.Disabled = !TrackFile.CanSave(t);
+        _edit.Disabled = _save.Disabled;
+        _edit.TooltipText = _edit.Disabled ? "The real Spa is only for looking at and driving" : "";
         _spa.Text = real ? "Back to generated track" : "Show real Spa";
     }
 

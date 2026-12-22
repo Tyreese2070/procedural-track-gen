@@ -33,6 +33,31 @@ public class EditingTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void EveryTrackCanBeEdited()
+    {
+        var bad = new System.Collections.Concurrent.ConcurrentBag<string>();
+        double tightest = 1;
+        Parallel.For(0, 240, i =>
+        {
+            var weights = i % 2 == 0 ? new TrackWeights() : new TrackWeights(3.5 + (i % 8 * 0.5), 9 + (i % 12), i * 7 % 101, i * 13 % 101, i * 29 % 101);
+            var design = DesignBuilder.FromTrack(TrackGenerator.Generate($"{i}", weights, Cancel)!)!;
+            var shape = DesignShape.Create(design);
+            if (shape.Problem is not null)
+            {
+                bad.Add($"{i}: {shape.Problem}");
+            }
+
+            double least = shape.Corners.Zip(design.Corners).Where(c => c.First.Number is not null).Min(c => c.First.Radius / c.Second.Radius);
+            lock (bad)
+            {
+                tightest = Math.Min(tightest, least);
+            }
+        });
+        output.WriteLine($"{bad.Count} of 240 cannot be edited, most squeezed corner keeps {tightest * 100:F0}% of its radius. {string.Join(" ", bad)}");
+        Assert.Empty(bad);
+    }
+
+    [Fact]
     public void MovingACornerPutsItThereAndLeavesTheRestAlone()
     {
         double worst = 0, elsewhere = 0;
@@ -146,7 +171,7 @@ public class EditingTests(ITestOutputHelper output)
         }
 
         output.WriteLine($"{degrees} degrees: {right} of {all}");
-        Assert.True(all > 5 && right >= all * 0.8);
+        Assert.True(all > 5 && right >= all * 0.95);
     }
 
     [Fact]

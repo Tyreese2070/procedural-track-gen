@@ -137,19 +137,29 @@ public static class DesignBuilder
     /// <summary>Moves each corner until its middle lies where it should, making up for the easing of the road.</summary>
     internal static TrackDesign Fit(TrackDesign design, IReadOnlyList<MapPoint> middles)
     {
-        for (int pass = 0; pass < 6; pass++)
+        // Corners close together push each other around, so step back and go gentler whenever it gets worse.
+        var (best, least, gain) = (design, double.PositiveInfinity, 0.7);
+        for (int pass = 0; pass < 14; pass++)
         {
-            var shape = DesignShape.Create(design);
-            var corners = design.Corners;
-            for (int i = 0; i < corners.Length; i++)
+            var spans = DesignShape.Create(design).Corners;
+            double off = spans.Select((c, i) => c.Apex.Distance(middles[i])).Sum();
+            if (off < least)
             {
-                var off = (middles[i] - shape.Corners[i].Apex) * 0.7;
-                corners = corners.SetItem(i, corners[i] with { Points = [.. corners[i].Points.Select(p => p + off)] });
+                (best, least) = (design, off);
+            }
+            else
+            {
+                (design, gain) = (best, gain / 2);
+                spans = DesignShape.Create(design).Corners;
             }
 
-            design = design with { Corners = corners };
+            design = design with
+            {
+                Corners = [.. design.Corners.Select((c, i) => c with { Points = [.. c.Points.Select(p => p + ((middles[i] - spans[i].Apex) * gain))] })],
+            };
         }
 
+        design = best;
         for (int i = 0; i < design.Corners.Length; i++)
         {
             design = design with { Corners = CornerChain.Tidy(design.Corners, i) };

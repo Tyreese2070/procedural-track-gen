@@ -57,17 +57,18 @@ internal static class CornerChain
             tangent[i] = corners[points[i].Corner].Radius * Math.Tan(Math.Min(Math.Abs(turn[i]), SharpestTurn) / 2);
         }
 
-        // Where two arcs would overlap on the line between them, both shrink until they just meet.
+        // Where two arcs would overlap on the line between them, the larger one gives way first, so tight corners stay
+        // drivable, until each has half of the line.
         var fit = new double[n];
         Array.Fill(fit, 1);
         for (int i = 0; i < n; i++)
         {
             int j = (i + 1) % n;
-            double needed = tangent[i] + tangent[j];
-            if (needed > length[i])
+            if (tangent[i] + tangent[j] > length[i])
             {
-                double f = length[i] / needed;
-                (fit[i], fit[j]) = (Math.Min(fit[i], f), Math.Min(fit[j], f));
+                double half = length[i] / 2;
+                double first = Math.Max(half, length[i] - tangent[j]), second = Math.Max(half, length[i] - tangent[i]);
+                (fit[i], fit[j]) = (Math.Min(fit[i], first / tangent[i]), Math.Min(fit[j], second / tangent[j]));
             }
         }
 

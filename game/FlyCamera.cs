@@ -24,6 +24,9 @@ public partial class FlyCamera : Camera3D
 
     public bool Riding { get; private set; }
 
+    /// <summary>While editing, the wheel zooms to the mouse instead of changing the fly speed.</summary>
+    public bool Editing { get; set; }
+
     public float FlySpeed { get; private set; } = 80;
 
     public double RideSpeed => Riding && _model is not null ? _model.Curve.Read(_model.Track.Speed, _rideDistance) : 0;
@@ -32,6 +35,58 @@ public partial class FlyCamera : Camera3D
     public double CarDistance => _model is null || Riding ? _rideDistance
         : _corner >= 0 ? _model.Track.Corners[_corner].Start
         : _model.Track.StartLine - 4;
+
+    /// <summary>Shows a changed version of the same track without moving the camera.</summary>
+    public void Refresh(TrackModel model)
+    {
+        _model = model;
+        _corner = Math.Min(_corner, model.Track.Corners.Count - 1);
+    }
+
+    /// <summary>The point on the ground under a point on the screen, or null when that is sky.</summary>
+    public Vector3? GroundUnder(Vector2 screen)
+    {
+        Vector3 from = ProjectRayOrigin(screen), way = ProjectRayNormal(screen);
+        float near = 0;
+        for (float far = 5; _model is not null && far < 9000; far *= 1.05f)
+        {
+            if (Below(far))
+            {
+                for (int i = 0; i < 12; i++)
+                {
+                    float middle = (near + far) / 2;
+                    (near, far) = Below(middle) ? (near, middle) : (middle, far);
+                }
+
+                return from + (way * far);
+            }
+
+            near = far;
+        }
+
+        return null;
+
+        bool Below(float d)
+        {
+            var p = from + (way * d);
+            return p.Y <= _model!.Ground.Height(p.X, p.Z);
+        }
+    }
+
+    /// <summary>The point under the mouse at a fixed height, for dragging things level.</summary>
+    public Vector3? LevelUnder(Vector2 screen, float height)
+    {
+        Vector3 from = ProjectRayOrigin(screen), way = ProjectRayNormal(screen);
+        float d = (height - from.Y) / way.Y;
+        return way.Y < -0.02f && d > 0 ? from + (way * d) : null;
+    }
+
+    public void Shift(Vector3 by)
+    {
+        Riding = false;
+        Position += by;
+        StayAboveGround();
+    }
 
     public void SetModel(TrackModel model)
     {
@@ -160,7 +215,7 @@ public partial class FlyCamera : Camera3D
         float dt = Math.Min((float)delta, 0.1f);
         bool typing = GetViewport().GuiGetFocusOwner() is LineEdit;
         float Keys(Key plus, Key minus) =>
-            typing ? 0 : (Input.IsPhysicalKeyPressed(plus) ? 1 : 0) - (Input.IsPhysicalKeyPressed(minus) ? 1 : 0);
+            typing || Input.IsPhysicalKeyPressed(Key.Ctrl) ? 0 : (Input.IsPhysicalKeyPressed(plus) ? 1 : 0) - (Input.IsPhysicalKeyPressed(minus) ? 1 : 0);
 
         float sideways = Keys(Key.D, Key.A) + Stick(JoyAxis.LeftX);
         float forward = Keys(Key.W, Key.S) - Stick(JoyAxis.LeftY);
@@ -197,6 +252,13 @@ public partial class FlyCamera : Camera3D
         {
             _pivotDistance = Math.Clamp(_pivotDistance * (way > 0 ? 0.87f : 1.15f), 5, 6000);
             Position = _pivot + (Basis.Z * _pivotDistance);
+        }
+        else if (Editing)
+        {
+            if (GroundUnder(GetViewport().GetMousePosition()) is { } target)
+            {
+                Shift((target - Position) * (way > 0 ? 0.16f : -0.19f));
+            }
         }
         else
         {

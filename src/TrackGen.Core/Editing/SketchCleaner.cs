@@ -53,7 +53,10 @@ public static class SketchCleaner
         // The land is chosen afterwards, because it depends on the layout.
         var flat = new LandShape(0, 0, 0, 0);
         var rough = new TrackDesign([.. corners], flat, weights) { Name = "My track", Seed = seed };
-        var design = AddMissedBends(DesignBuilder.Fit(rough, middles), middles, x, y);
+        (var design, middles) = AddMissedBends(DesignBuilder.Fit(rough, middles), middles, x, y);
+        int found = design.Corners.Length;
+        design = DropSqueezed(design, middles);
+        design = design.Corners.Length < found ? AddMissedBends(design, middles, x, y).Design : design;
         design = GoesRoundOnce(design) ? design : rough; // where corners run straight into each other, fitting can go wrong
         if (!GoesRoundOnce(design))
         {
@@ -73,6 +76,28 @@ public static class SketchCleaner
         var land = SitePlanner.ChooseSite(plan, hilliness, new SeededRandom("sketch:" + seed), cancel);
         double low = RoadProfile.Create(plan, land.Height, hilliness).Z.Min();
         return design with { Land = land with { Low = low } };
+    }
+
+    /// <summary>A shaky hand can leave two corners almost on top of each other. One of them goes.</summary>
+    private static TrackDesign DropSqueezed(TrackDesign design, List<MapPoint> middles)
+    {
+        for (int i = 0; i < 6 && design.Corners.Length > 4; i++)
+        {
+            var corners = DesignShape.Create(design).Corners;
+            int tightest = Enumerable.Range(0, corners.Count).MinBy(k => corners[k].Radius);
+            if (corners[tightest].Radius >= 12)
+            {
+                break;
+            }
+
+            // The slightest of it and its neighbours is most likely the shake of the hand.
+            int n = corners.Count;
+            int extra = new[] { tightest, (tightest + 1) % n, (tightest + n - 1) % n }.MinBy(k => Math.Abs(corners[k].Turn));
+            middles.RemoveAt(extra);
+            design = DesignBuilder.Fit(design with { Corners = design.Corners.RemoveAt(extra) }, middles);
+        }
+
+        return design;
     }
 
     /// <summary>A lap that never crosses itself turns through exactly one circle.</summary>
@@ -177,11 +202,11 @@ public static class SketchCleaner
     }
 
     /// <summary>Curves too gentle to be found show up as a straight that strays from the drawing, so bend it there.</summary>
-    private static TrackDesign AddMissedBends(TrackDesign design, List<MapPoint> middles, double[] x, double[] y)
+    private static (TrackDesign Design, List<MapPoint> Middles) AddMissedBends(TrackDesign design, List<MapPoint> middles, double[] x, double[] y)
     {
         const double Allowed = 20;
         double before = double.PositiveInfinity;
-        var kept = design;
+        var kept = (design, middles);
         for (int added = 0; added < 8; added++)
         {
             var shape = DesignShape.Create(design);
@@ -208,7 +233,7 @@ public static class SketchCleaner
                 break;
             }
 
-            (before, kept) = (furthest, design);
+            (before, kept) = (furthest, (design, middles));
             if (where < 0)
             {
                 break;
@@ -216,7 +241,7 @@ public static class SketchCleaner
 
             int index = shape.Corners.Count(c => c.Middle < along);
             var place = new MapPoint(x[where], y[where]);
-            middles.Insert(index, place);
+            middles = [.. middles[..index], place, .. middles[index..]];
             design = DesignBuilder.Fit(design with { Corners = design.Corners.Insert(index, new DesignCorner([place], 300) { Gentle = true }) }, middles);
         }
 

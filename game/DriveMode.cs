@@ -63,6 +63,9 @@ public partial class DriveMode : Node3D
 
     public CarAudio Audio => _audio;
 
+    /// <summary>Metres along the lap.</summary>
+    public double Distance => _car?.Distance ?? 0;
+
     public CarState State => _car?.State ?? default;
 
     public LapTimer? Timer { get; private set; }
@@ -74,7 +77,9 @@ public partial class DriveMode : Node3D
 
     public Camera3D Camera => _camera;
 
-    public void Begin(TrackModel model)
+    /// <param name="model">The track.</param>
+    /// <param name="at">Metres along the lap, or null for the grid.</param>
+    public void Begin(TrackModel model, double? at = null)
     {
         _model = model;
         _car = new Car(new TrackSurface(model));
@@ -83,7 +88,7 @@ public partial class DriveMode : Node3D
         Active = true;
         _usedPad = false;
         _haptics = new CarHaptics();
-        Put(model.Track.StartLine - GridGap);
+        Put(at ?? (model.Track.StartLine - GridGap));
         _camera.MakeCurrent();
     }
 

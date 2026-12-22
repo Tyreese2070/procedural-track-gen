@@ -7,6 +7,7 @@ namespace TrackGen.Game;
 /// <summary>
 /// Automated checks from the command line, after "--":
 /// --seed=1 --spa --quality=high --view=corner:3 (or ride, or at:250:9) --colour=speed --screenshot=C:/file.png --benchmark --controls
+/// --edit=4 selects a corner, --edit=draw opens the drawing page, --editing checks all the editing tools
 /// </summary>
 public partial class Main
 {
@@ -46,6 +47,19 @@ public partial class Main
             _camera.LookAtFromPosition(eye, _view.Model.OnRacingLine(from + 45, 0));
         }
 
+        if (args.TryGetValue("edit", out string? corner))
+        {
+            StartEditing();
+            if (corner == "draw")
+            {
+                _editor.StartDrawing();
+            }
+            else if (corner.Length > 0)
+            {
+                _editor.Select(int.Parse(corner) - 1);
+            }
+        }
+
         if (args.TryGetValue("drive", out string? seconds))
         {
             // The computer drives for a while. --drive=30 --camera=1 waits 30 seconds, with the second camera.
@@ -76,6 +90,11 @@ public partial class Main
             _camera.ToggleRide();
             NewTrack();
             await Measure("new track");
+        }
+
+        if (args.ContainsKey("editing"))
+        {
+            await CheckEditing();
         }
 
         if (args.ContainsKey("controls"))

@@ -8,7 +8,7 @@ public partial class Main
 {
     private const string DriveHelp =
         "R2 or W: throttle    L2 or S: brake, then reverse\nLeft stick or A/D: steer    Square or C: camera\n" +
-        "Triangle or Backspace: back onto the track\nCreate or R: restart    Options or Esc: stop driving\nM: sound on or off\n";
+        "Triangle or Backspace: back onto the track\nCreate or R: restart    Options or Esc: stop driving\nD-pad down or Tab: edit here    M: sound on or off\n";
 
     private const double HelpTime = 12;
 
@@ -17,7 +17,9 @@ public partial class Main
     private static string TrackFolder =>
         Path.Combine(OS.GetSystemDir(OS.SystemDir.Documents), "Track Generator");
 
-    private void StartDriving()
+    private void StartDriving() => StartDriving(null);
+
+    private void StartDriving(double? at)
     {
         if (_view.Model is null || _drive.Active)
         {
@@ -25,7 +27,7 @@ public partial class Main
         }
 
         GetViewport().GuiReleaseFocus();
-        _drive.Begin(_view.Model);
+        _drive.Begin(_view.Model, at);
         _driveTime = 0;
         ShowMode(driving: true);
     }
@@ -43,8 +45,10 @@ public partial class Main
 
     private void ShowMode(bool driving)
     {
-        _panel.Visible = !driving;
+        _panel.Visible = !driving && !_editor.Active;
+        _editor.Visible = _editPanel.Visible = !driving && _editor.Active;
         _camera.ProcessMode = driving ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
+        _map.Visible = driving || !_editor.Active; // it would cover corners you want to drag
         _map.Camera = driving ? _drive.Camera : _camera;
         _map.MouseFilter = driving ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
     }
@@ -68,6 +72,9 @@ public partial class Main
             case Key.Escape:
                 StopDriving();
                 break;
+            case Key.Tab:
+                EditHere();
+                break;
         }
     }
 
@@ -86,6 +93,9 @@ public partial class Main
                 break;
             case JoyButton.Start:
                 StopDriving();
+                break;
+            case JoyButton.DpadDown:
+                EditHere();
                 break;
         }
     }
@@ -146,11 +156,11 @@ public partial class Main
         try
         {
             TrackFile.Save(model.Track, path);
-            _panel.ShowNote($"Saved as {Path.GetFileName(path)}.");
+            Say($"Saved as {Path.GetFileName(path)}.");
         }
         catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
         {
-            _panel.ShowNote($"Could not save: {problem.Message}");
+            Say($"Could not save: {problem.Message}");
         }
     }
 
