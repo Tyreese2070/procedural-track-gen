@@ -3,6 +3,7 @@ using Godot;
 using TrackGen.Core.Generation;
 using TrackGen.Core.Meshing;
 using TrackGen.Core.Storage;
+using TrackGen.Core.Track;
 
 namespace TrackGen.Game;
 
@@ -20,11 +21,13 @@ public partial class Main : Node3D
     private const string SettingsFile = "user://settings.cfg";
     private const string Help =
         "Right mouse: look    WASD: fly    Q/E: down/up    Shift: faster    Wheel: fly speed    Middle mouse: orbit\n" +
-        "F: overview    , and . : previous/next corner    R: ride a lap    N: new track    H: hide panels    F11: full screen";
+        "Enter: drive    F: overview    , and . : previous/next corner    R: ride a lap    N: new track    H: hide panels    F11: full screen";
 
     private readonly TrackView _view = new();
     private readonly FlyCamera _camera = new() { Near = 0.3f, Far = 9000, Fov = 60, Current = true, ProcessPriority = -1 };
-    private readonly Car _car = new();
+    private readonly CarModel _car = new();
+    private readonly DriveMode _drive;
+    private readonly DriveHud _hud;
     private readonly ControlPanel _panel = new();
     private readonly TrackMap _map = new() { Size = new Vector2(280, 220) };
     private readonly CanvasLayer _screen = new();
@@ -53,6 +56,12 @@ public partial class Main : Node3D
     private CancellationTokenSource _work = new();
     private bool _spa;
 
+    public Main()
+    {
+        _drive = new DriveMode(_car);
+        _hud = new DriveHud(_drive);
+    }
+
     public override void _Ready()
     {
         var args = OS.GetCmdlineUserArgs()
@@ -64,6 +73,7 @@ public partial class Main : Node3D
         AddChild(_view);
         AddChild(_camera);
         AddChild(_car);
+        AddChild(_drive);
         AddChild(_screen);
 
         _settings.Load(SettingsFile);
@@ -81,6 +91,14 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        Pad.Refresh();
+        if (_drive.Active)
+        {
+            _driveTime += delta;
+            _status.Text = $"{(_driveTime < HelpTime ? DriveHelp : "")}{Engine.GetFramesPerSecond():F0} fps";
+            return;
+        }
+
         if (_view.Model is not null)
         {
             _car.Place(_view.Model, _camera.CarDistance);
@@ -112,8 +130,17 @@ public partial class Main : Node3D
 
     private void OnKey(Key key)
     {
+        if (_drive.Active && key is not (Key.H or Key.F11))
+        {
+            OnDriveKey(key);
+            return;
+        }
+
         switch (key)
         {
+            case Key.Enter:
+                StartDriving();
+                break;
             case Key.F:
                 _camera.Overview();
                 break;
@@ -141,8 +168,17 @@ public partial class Main : Node3D
 
     private void OnButton(JoyButton button)
     {
+        if (_drive.Active)
+        {
+            OnDriveButton(button);
+            return;
+        }
+
         switch (button)
         {
+            case JoyButton.A:
+                StartDriving();
+                break;
             case JoyButton.DpadRight:
                 _camera.StepCorner(1);
                 break;
@@ -168,6 +204,9 @@ public partial class Main : Node3D
         _panel.Changed += () => Start(spa: false);
         _panel.NewTrack += NewTrack;
         _panel.SpaPressed += () => Start(spa: !_spa);
+        _panel.DrivePressed += StartDriving;
+        _panel.SavePressed += AskSave;
+        _panel.OpenPressed += AskOpen;
         _panel.ColourChanged += _view.SetColour;
         _panel.LineToggled += _view.ShowLine;
         _panel.NumbersToggled += _view.ShowNumbers;
@@ -178,6 +217,7 @@ public partial class Main : Node3D
             _settings.Save(SettingsFile);
         };
         _screen.AddChild(_panel);
+        _screen.AddChild(_hud);
 
         _map.Camera = _camera;
         _map.Clicked += _camera.MoveOver;
@@ -199,18 +239,27 @@ public partial class Main : Node3D
         Start(spa: false);
     }
 
-    /// <summary>Generates in the background, so the view never freezes. A newer request replaces an older one.</summary>
-    private async void Start(bool spa)
+    private void Start(bool spa)
+    {
+        var (seed, weights) = (_panel.Seed, _panel.Weights);
+        string? survey = spa ? Godot.FileAccess.GetFileAsString(SpaFile) : null;
+        Show(cancel => survey is null ? TrackGenerator.Generate(seed, weights, cancel) : SurveyedCircuit.Load(survey), spa);
+    }
+
+    /// <summary>
+    /// Makes and shows a track. The work happens in the background, so the view never freezes, and a newer request
+    /// replaces an older one.
+    /// </summary>
+    private async void Show(Func<CancellationToken, Circuit?> make, bool spa, bool opened = false)
     {
         _work.Cancel();
         _work = new CancellationTokenSource();
-        var (seed, weights, cancel) = (_panel.Seed, _panel.Weights, _work.Token);
-        string? survey = spa ? Godot.FileAccess.GetFileAsString(SpaFile) : null;
+        var cancel = _work.Token;
         _panel.SetBusy(true);
         try
         {
             var clock = Stopwatch.StartNew();
-            var model = await Task.Run(() => CreateModel(seed, weights, survey, cancel), cancel);
+            var model = await Task.Run(() => make(cancel) is { } track ? TrackMeshBuilder.Build(track, cancel) : null, cancel);
             cancel.ThrowIfCancellationRequested();
             if (model is null)
             {
@@ -220,10 +269,16 @@ public partial class Main : Node3D
             {
                 double ready = clock.Elapsed.TotalMilliseconds;
                 _spa = spa;
+                StopDriving();
                 _view.Display(model);
                 _camera.SetModel(model);
                 _map.SetTrack(model.Track);
                 _panel.ShowFacts(model.Track, spa);
+                if (opened)
+                {
+                    _panel.ShowRecipe(model.Track);
+                }
+
                 GD.Print($"{model.Track.Name}: {ready:F0} ms in the background, {clock.Elapsed.TotalMilliseconds - ready:F0} ms to show");
             }
 
@@ -233,18 +288,17 @@ public partial class Main : Node3D
         {
             // Replaced by a newer request, which now owns the progress bar.
         }
+        catch (Exception problem) when (opened && problem is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            _panel.SetBusy(false);
+            _panel.ShowNote($"Could not open the track. {problem.Message}");
+        }
         catch (Exception problem)
         {
             GD.PushError(problem.ToString());
             _panel.SetBusy(false);
             _panel.ShowNote("Something went wrong while making this track.");
         }
-    }
-
-    private static TrackModel? CreateModel(string seed, TrackWeights weights, string? survey, CancellationToken cancel)
-    {
-        var track = survey is null ? TrackGenerator.Generate(seed, weights, cancel) : SurveyedCircuit.Load(survey);
-        return track is null ? null : TrackMeshBuilder.Build(track, cancel);
     }
 
     private void SetQuality(Quality quality)

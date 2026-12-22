@@ -5,18 +5,20 @@ namespace TrackGen.Game;
 
 /// <summary>
 /// A plain, true-size F1-style car for judging scale: 5.5 m long, 2 m wide, 0.95 m high, 3.6 m wheelbase.
-/// It has no physics yet and is simply placed on the racing line. Its nose points along -Z.
+/// Only the looks: the physics is in the core library. Its nose points along -Z.
 /// </summary>
-public partial class Car : Node3D
+public partial class CarModel : Node3D
 {
     private const double HalfWheelbase = 1.8;
 
     private readonly StandardMaterial3D _paint = new() { AlbedoColor = new Color("c4161c"), Roughness = 0.35f };
     private readonly StandardMaterial3D _carbon = new() { AlbedoColor = new Color("17181a"), Roughness = 0.6f };
     private readonly StandardMaterial3D _tyre = new() { AlbedoColor = new Color("0c0c0d"), Roughness = 0.95f };
-    private readonly StandardMaterial3D _helmet = new() { AlbedoColor = new Color("f2c21a"), Roughness = 0.3f };
+    private readonly StandardMaterial3D _yellow = new() { AlbedoColor = new Color("f2c21a"), Roughness = 0.3f };
+    private readonly List<MeshInstance3D> _frontWheels = [];
+    private readonly MeshInstance3D _helmet;
 
-    public Car()
+    public CarModel()
     {
         // Sizes are width, height, length. Heights are measured from the road.
         Box(_carbon, new Vector3(1.5f, 0.05f, 3.4f), new Vector3(0, 0.07f, 0.15f)); // floor
@@ -37,7 +39,7 @@ public partial class Car : Node3D
 
         Box(_carbon, new Vector3(1.4f, 0.05f, 0.08f), new Vector3(0, 0.36f, (float)-HalfWheelbase)); // axles
         Box(_carbon, new Vector3(1.3f, 0.05f, 0.08f), new Vector3(0, 0.36f, (float)HalfWheelbase));
-        Add(new SphereMesh { Radius = 0.14f, Height = 0.28f }, _helmet, new Vector3(0, 0.72f, -0.1f));
+        _helmet = Add(new SphereMesh { Radius = 0.14f, Height = 0.28f }, _yellow, new Vector3(0, 0.72f, -0.1f));
     }
 
     /// <summary>Stands the car on the racing line, with both axles on the road.</summary>
@@ -48,13 +50,29 @@ public partial class Car : Node3D
         LookAtFromPosition((front + rear) / 2, front);
     }
 
+    /// <summary>Turns the front wheels. Radians, positive to the right.</summary>
+    public void Steer(float angle)
+    {
+        foreach (var wheel in _frontWheels)
+        {
+            wheel.Rotation = new Vector3(0, -angle, Mathf.Pi / 2);
+        }
+    }
+
+    /// <summary>The helmet is hidden in cockpit view, because the camera sits inside it.</summary>
+    public void ShowDriver(bool on) => _helmet.Visible = on;
+
     private void Wheel(int side, double along, float width)
     {
         var wheel = Add(
             new CylinderMesh { TopRadius = 0.36f, BottomRadius = 0.36f, Height = width, RadialSegments = 28 },
             _tyre,
             new Vector3(side * (1 - (width / 2)), 0.36f, (float)along));
-        wheel.RotationDegrees = new Vector3(0, 0, 90);
+        wheel.Rotation = new Vector3(0, 0, Mathf.Pi / 2);
+        if (along < 0)
+        {
+            _frontWheels.Add(wheel);
+        }
     }
 
     private void Box(Material material, Vector3 size, Vector3 at) => Add(new BoxMesh { Size = size }, material, at);

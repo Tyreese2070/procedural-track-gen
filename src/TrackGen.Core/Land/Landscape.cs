@@ -3,9 +3,10 @@ using TrackGen.Core.Generation;
 namespace TrackGen.Core.Land;
 
 /// <summary>Endless rolling hills from a seed. Heights are roughly -1 to 1 before scaling.</summary>
-internal sealed class Landscape(SeededRandom random)
+internal sealed class Landscape(int salt)
 {
-    private readonly int _salt = (int)Math.Floor(random.Next() * 1e9);
+    /// <summary>Draws the number that decides the whole landscape.</summary>
+    public static int NewSalt(SeededRandom random) => (int)Math.Floor(random.Next() * 1e9);
 
     public double Height(double x, double y) =>
         Layer(x / 850, y / 850) + (0.4 * Layer((x / 390) + 40, y / 390)) + (0.1 * Layer(x / 170, (y / 170) + 90));
@@ -26,7 +27,7 @@ internal sealed class Landscape(SeededRandom random)
     {
         unchecked
         {
-            uint h = (uint)((i * 374761393) ^ (j * 668265263) ^ _salt);
+            uint h = (uint)((i * 374761393) ^ (j * 668265263) ^ salt);
             h = (h ^ (h >> 13)) * 1274126177;
             h ^= h >> 16;
             return (h / 4294967296.0 * 2) - 1;

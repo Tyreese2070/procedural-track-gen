@@ -9,28 +9,22 @@ internal static class SitePlanner
     private const double FullHeight = 85;
 
     /// <summary>Tries several places and returns the land around the one that suits this layout best.</summary>
-    public static Func<double, double, double> ChooseSite(
+    public static LandShape ChooseSite(
         Circuit track, double hilliness, SeededRandom r, CancellationToken cancel)
     {
         double amplitude = FullHeight * hilliness;
-        var landscape = new Landscape(r);
-        var sites = new (double X, double Y)[40];
+        int salt = Landscape.NewSalt(r);
+        var sites = new LandShape[40];
         for (int i = 0; i < sites.Length; i++)
         {
-            sites[i] = (r.Range(-20000, 20000), r.Range(-20000, 20000));
-        }
-
-        Func<double, double, double> LandAt(int i)
-        {
-            var (ox, oy) = sites[i];
-            return (x, y) => amplitude * landscape.Height(x + ox, y + oy);
+            sites[i] = new LandShape(salt, amplitude, r.Range(-20000, 20000), r.Range(-20000, 20000));
         }
 
         var scores = new double[sites.Length];
         if (amplitude > 0)
         {
             Parallel.For(0, sites.Length, new ParallelOptions { CancellationToken = cancel }, i =>
-                scores[i] = ScoreSite(track, RoadProfile.Create(track, LandAt(i), hilliness), amplitude));
+                scores[i] = ScoreSite(track, RoadProfile.Create(track, sites[i].Height, hilliness), amplitude));
         }
 
         int best = 0;
@@ -42,7 +36,7 @@ internal static class SitePlanner
             }
         }
 
-        return LandAt(best);
+        return sites[best];
     }
 
     /// <summary>
@@ -50,7 +44,7 @@ internal static class SitePlanner
     /// need less digging and filling.
     /// </summary>
     public static Circuit FollowLand(
-        Circuit track, Func<double, double, double> land, double hilliness, SeededRandom r, CancellationToken cancel)
+        Circuit track, LandShape land, double hilliness, SeededRandom r, CancellationToken cancel)
     {
         if (hilliness <= 0)
         {
@@ -59,7 +53,7 @@ internal static class SitePlanner
 
         double target = track.Length;
         var current = track;
-        double cost = RoadProfile.Create(track, land, hilliness).Earthworks;
+        double cost = RoadProfile.Create(track, land.Height, hilliness).Earthworks;
         for (int i = 0; i < 260; i++)
         {
             cancel.ThrowIfCancellationRequested();
@@ -76,7 +70,7 @@ internal static class SitePlanner
                 continue;
             }
 
-            double nextCost = RoadProfile.Create(next, land, hilliness).Earthworks;
+            double nextCost = RoadProfile.Create(next, land.Height, hilliness).Earthworks;
             if (nextCost < cost)
             {
                 (cost, current) = (nextCost, next);
@@ -86,20 +80,21 @@ internal static class SitePlanner
         return current;
     }
 
-    public static void Apply(Circuit track, Func<double, double, double> land, double hilliness)
+    public static void Apply(Circuit track, LandShape land, double hilliness)
     {
-        var profile = RoadProfile.Create(track, land, hilliness);
+        var profile = RoadProfile.Create(track, land.Height, hilliness);
         double low = profile.Z.Min();
         int n = track.Count;
         for (int i = 0; i < n; i++)
         {
             track.Z[i] = profile.Z[i] - low;
             track.Grade[i] = profile.Grade[i];
-            track.VerticalCurvature[i] = (profile.Grade[i] - profile.Grade[(i - 1 + n) % n]) / track.Spacing;
         }
 
         track.Earthworks = profile.Earthworks;
-        track.NaturalGround = (x, y) => land(x, y) - low;
+        track.Land = land with { Low = low };
+        track.NaturalGround = track.Land.Height;
+        track.UpdateVerticalCurvature();
         track.UpdateHeightStats();
     }
 

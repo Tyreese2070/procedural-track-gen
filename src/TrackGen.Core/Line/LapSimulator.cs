@@ -1,8 +1,12 @@
 using TrackGen.Core.Track;
+using TrackGen.Core.Vehicle;
 
 namespace TrackGen.Core.Line;
 
-/// <summary>Estimates a lap with a simple F1-like car that follows the racing line.</summary>
+/// <summary>
+/// Estimates a lap along the racing line. The generator compares layouts with a simple planning car, which must stay
+/// as it is or every seed would give a different track. Finished tracks are then timed with the car you drive.
+/// </summary>
 internal static class LapSimulator
 {
     private const double Grip = 1.8;
@@ -11,15 +15,27 @@ internal static class LapSimulator
     private const double Power = 940;
     private const double MaxSpeed = 92;
 
+    // Nobody uses every last bit of grip all the way round.
+    private const double RealPace = 0.96;
+
     public static void Run(Circuit track, int linePasses = 12)
     {
         RacingLine.Solve(track, linePasses);
+        Drive(track, planning: true);
+    }
+
+    /// <summary>Times the finished track with the real car. Needs the racing line to be there already.</summary>
+    public static void RunRealCar(Circuit track) => Drive(track, planning: false);
+
+    private static void Drive(Circuit track, bool planning)
+    {
         int n = track.Count;
         double[] step = track.LineStep, grade = track.Grade, vertical = track.VerticalCurvature, speed = track.Speed;
 
         // Compressions add grip, crests take it away.
-        double GripAt(double v, int i) =>
-            Grip * Math.Max(0.35 * Maths.Gravity, Maths.Gravity + ((Downforce + vertical[i]) * v * v));
+        double GripAt(double v, int i) => !planning
+            ? CarData.Cornering(v, vertical[i]) * RealPace
+            : Grip * Math.Max(0.35 * Maths.Gravity, Maths.Gravity + ((Downforce + vertical[i]) * v * v));
 
         // The share of grip left for braking or accelerating while cornering.
         double Spare(double v, int i)
@@ -30,6 +46,12 @@ internal static class LapSimulator
 
         for (int i = 0; i < n; i++)
         {
+            if (!planning)
+            {
+                speed[i] = FastestThrough(Math.Abs(track.LineCurvature[i]), v => GripAt(v, i));
+                continue;
+            }
+
             double d = Math.Abs(track.LineCurvature[i]) - (Grip * (Downforce + vertical[i]));
             speed[i] = d <= 0 ? MaxSpeed : Math.Min(MaxSpeed, Math.Sqrt(Grip * Maths.Gravity / d));
         }
@@ -62,6 +84,23 @@ internal static class LapSimulator
         track.TopSpeed = speed.Max();
         MeasureCorners(track);
         MeasureStraights(track);
+    }
+
+    private static double FastestThrough(double curvature, Func<double, double> grip)
+    {
+        double low = 5, high = MaxSpeed;
+        if (grip(high) >= high * high * curvature)
+        {
+            return high;
+        }
+
+        for (int i = 0; i < 24; i++)
+        {
+            double v = (low + high) / 2;
+            (low, high) = grip(v) >= v * v * curvature ? (v, high) : (low, v);
+        }
+
+        return low;
     }
 
     private static void MeasureCorners(Circuit track)

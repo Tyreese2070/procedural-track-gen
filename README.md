@@ -38,9 +38,24 @@ The main program is being built in Godot and C#. See `plan.md` for progress. The
 | Previous/next corner | , and . | D-pad left/right |
 | Overview | F | D-pad up |
 | Ride a lap | R | Square |
+| Start driving | Enter | Cross |
 | New track | N | Triangle |
 | Hide panels | H | |
 | Full screen | F11 | |
+
+### Driving
+
+| Action | Keyboard | Controller |
+|---|---|---|
+| Throttle | W or Up | R2 |
+| Brake, then reverse | S or Down | L2 |
+| Steer | A/D or Left/Right | Left stick |
+| Change camera | C | Square |
+| Back onto the track | Backspace | Triangle |
+| Restart from the grid | R | Create |
+| Stop driving | Esc | Options |
+
+Saved tracks are `.track` files. The program suggests a `Track Generator` folder in your Documents.
 
 ## Data credits for `concept/spa.js` and `game/data/spa.json`
 
@@ -48,3 +63,7 @@ The main program is being built in Godot and C#. See `plan.md` for progress. The
 - Forest, buildings, gravel, grandstands and pit lanes: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL)
 - Heights: Service public de Wallonie, Relief de la Wallonie MNT 2021-2022
 - Start line position: [f1-circuits](https://github.com/bacinger/f1-circuits) (MIT)
+
+## Car data
+
+The car's grip was fitted to public telemetry of the fastest lap of 2025 Formula 1 qualifying at Spa, provided by [OpenF1](https://openf1.org). Only a few corner speeds are kept, in the tests. This project is not connected with Formula 1.

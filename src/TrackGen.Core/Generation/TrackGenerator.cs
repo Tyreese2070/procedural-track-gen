@@ -20,6 +20,18 @@ public static class TrackGenerator
     /// </summary>
     public static Circuit? Generate(string seed, TrackWeights weights, CancellationToken cancel = default)
     {
+        var track = GenerateWithPlanningCar(seed, weights, cancel);
+        if (track is not null)
+        {
+            LapSimulator.RunRealCar(track);
+        }
+
+        return track;
+    }
+
+    /// <summary>The track as the browser version makes it, with lap times from the simple planning car.</summary>
+    internal static Circuit? GenerateWithPlanningCar(string seed, TrackWeights weights, CancellationToken cancel)
+    {
         weights = weights.Clamped();
         int corners = weights.Corners, comfortable = Maths.Round(weights.Length * 2.8);
         for (int attempt = 0; attempt < 12; attempt++)
@@ -92,6 +104,7 @@ public static class TrackGenerator
         SitePlanner.Apply(best, land, hilliness);
         LapSimulator.Run(best);
         best.Seed = seed;
+        best.GeneratorVersion = Version;
         best.Name = $"Track {seed}";
         best.StartLine = best.StartStraight * 0.55;
         return best;
@@ -121,8 +134,8 @@ public static class TrackGenerator
     }
 
     /// <summary>Centres, turns and optionally mirrors the circuit. Returns the land turned to match.</summary>
-    private static Func<double, double, double> Orient(
-        Circuit track, Func<double, double, double> land, double rotation, int flip)
+    private static LandShape Orient(
+        Circuit track, LandShape land, double rotation, int flip)
     {
         double c = Math.Cos(rotation), s = Math.Sin(rotation), cx = track.X.Average(), cy = track.Y.Average();
         for (int i = 0; i < track.Count; i++)
@@ -141,6 +154,6 @@ public static class TrackGenerator
 
         track.Direction = flip;
         track.UpdateNormals();
-        return (x, y) => land((x * c) + (y * s) + cx, (((y * c) - (x * s)) * flip) + cy);
+        return land with { Rotation = rotation, Flip = flip, CentreX = cx, CentreY = cy };
     }
 }

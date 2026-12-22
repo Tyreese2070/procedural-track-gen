@@ -1,6 +1,7 @@
 using System.Globalization;
 using Godot;
 using TrackGen.Core.Generation;
+using TrackGen.Core.Storage;
 using TrackGen.Core.Track;
 
 namespace TrackGen.Game;
@@ -21,6 +22,8 @@ public partial class ControlPanel : PanelContainer
     private readonly HSlider _straights;
     private readonly HSlider _elevation;
     private readonly Button _spa;
+    private readonly Button _save;
+    private readonly Dictionary<HSlider, Action> _relabel = [];
 
     public ControlPanel()
     {
@@ -39,6 +42,7 @@ public partial class ControlPanel : PanelContainer
         _straights = AddSlider("Straights", 0, 100, 5, w.Straights, v => v < 35 ? "Short" : v > 65 ? "Long" : "Medium");
         _elevation = AddSlider("Elevation", 0, 100, 5, w.Elevation, v => v == 0 ? "Flat" : v < 35 ? "Gentle" : v > 65 ? "Hilly" : "Rolling");
         _spa = Ui.Button("Show real Spa", () => SpaPressed?.Invoke());
+        _save = Ui.Button("Save track", () => SavePressed?.Invoke());
     }
 
     /// <summary>The seed or a weight changed, so the track needs generating again.</summary>
@@ -47,6 +51,12 @@ public partial class ControlPanel : PanelContainer
     public event Action? NewTrack;
 
     public event Action? SpaPressed;
+
+    public event Action? DrivePressed;
+
+    public event Action? SavePressed;
+
+    public event Action? OpenPressed;
 
     public event Action<RoadColour>? ColourChanged;
 
@@ -85,6 +95,17 @@ public partial class ControlPanel : PanelContainer
         _rows.AddChild(create);
         _spa.Visible = hasSpa;
         _rows.AddChild(_spa);
+        var files = new HBoxContainer();
+        var open = Ui.Button("Open track", () => OpenPressed?.Invoke());
+        _save.SizeFlagsHorizontal = open.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        files.AddChild(_save);
+        files.AddChild(open);
+        _rows.AddChild(files);
+        var drive = Ui.Button("Drive", () => DrivePressed?.Invoke());
+        drive.AddThemeStyleboxOverride("normal", Ui.ButtonStyle("2c7a4b"));
+        drive.AddThemeStyleboxOverride("hover", Ui.ButtonStyle("359159"));
+        drive.AddThemeStyleboxOverride("pressed", Ui.ButtonStyle("23633c"));
+        _rows.AddChild(drive);
         _rows.AddChild(_busy);
 
         _title.AutowrapMode = _note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -112,7 +133,24 @@ public partial class ControlPanel : PanelContainer
             {t.HeightChange:F0} m high to low, slopes up to {Math.Max(t.SteepestClimb, -t.SteepestDrop) * 100:F0}%
             """);
         ShowNote(t.RelaxedCorners is int aimed ? $"{t.Weights?.Corners} corners did not fit, so it aimed for {aimed}." : "");
+        _save.Disabled = !TrackFile.CanSave(t);
         _spa.Text = real ? "Back to generated track" : "Show real Spa";
+    }
+
+    /// <summary>Sets the seed and sliders to match an opened track, without generating anything.</summary>
+    public void ShowRecipe(Circuit t)
+    {
+        if (t.Weights is not { } w)
+        {
+            return;
+        }
+
+        Seed = t.Seed;
+        foreach (var (slider, value) in new[] { (_length, w.Length), (_corners, w.Corners), (_speed, w.Speed), (_straights, w.Straights), (_elevation, w.Elevation) })
+        {
+            slider.SetValueNoSignal(value);
+            _relabel[slider]();
+        }
     }
 
     public void ShowNote(string text)
@@ -137,6 +175,7 @@ public partial class ControlPanel : PanelContainer
             shown.Text = describe(v);
             _wait.Start(); // wait for the slider to settle before generating
         };
+        _relabel[slider] = () => shown.Text = describe(slider.Value);
         _rows.AddChild(head);
         _rows.AddChild(slider);
         return slider;

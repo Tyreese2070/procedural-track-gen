@@ -15,7 +15,7 @@ public class PortTests(ITestOutputHelper output)
     [Fact]
     public void LandscapeHeightsMatch()
     {
-        var land = new Landscape(new SeededRandom("heights"));
+        var land = new Landscape(Landscape.NewSalt(new SeededRandom("heights")));
 
         foreach (double[] h in Reference.Heights)
         {
@@ -53,7 +53,7 @@ public class PortTests(ITestOutputHelper output)
                 Assert.Equal(expected.Length, track.Length, 1e-6);
                 Assert.Equal(expected.Drift, track.Drift, 1e-6);
 
-                var land = new Landscape(new SeededRandom($"land:{set.Key}"));
+                var land = new Landscape(Landscape.NewSalt(new SeededRandom($"land:{set.Key}")));
                 var profile = RoadProfile.Create(track, (x, y) => 60 * land.Height(x, y), expected.Weights.Elevation / 100);
                 Assert.Equal(expected.Earthworks, profile.Earthworks, 1e-6);
                 LapSimulator.Run(track, linePasses: 3);
@@ -85,7 +85,7 @@ public class PortTests(ITestOutputHelper output)
         int matched = 0;
         foreach (var expected in Reference.Tracks)
         {
-            var track = TrackGenerator.Generate(expected.Seed, expected.Weights, TestContext.Current.CancellationToken);
+            var track = TrackGenerator.GenerateWithPlanningCar(expected.Seed, expected.Weights, TestContext.Current.CancellationToken);
             Assert.NotNull(track);
             bool same = Math.Abs(track.Length - expected.Length) < 0.01
                 && track.Corners.Count == expected.Corners
@@ -112,7 +112,7 @@ public class PortTests(ITestOutputHelper output)
     {
         string file = ReferenceData.PathTo("spa.json");
         Assert.SkipUnless(File.Exists(file), "Spa data is optional");
-        var track = SurveyedCircuit.Load(File.ReadAllText(file));
+        var track = SurveyedCircuit.LoadWithPlanningCar(File.ReadAllText(file));
 
         Assert.Equal(Reference.Spa.Length, track.Length, 1e-6);
         Assert.Equal(Reference.Spa.Climb, track.HeightChange, 1e-6);

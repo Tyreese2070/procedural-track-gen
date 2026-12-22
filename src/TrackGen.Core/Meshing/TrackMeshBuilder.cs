@@ -16,7 +16,8 @@ public static class TrackMeshBuilder
 
     // Land under the road sits this much lower, so it can never poke through.
     private const double Tuck = 0.5;
-    private const double VergeWidth = 12;
+    internal const double VergeWidth = 12;
+    internal const double VergeDrop = 0.7;
 
     public static TrackModel Build(Circuit track, CancellationToken cancel = default)
     {
@@ -86,7 +87,7 @@ public static class TrackMeshBuilder
                 double land = part > 0 ? ground.Height(x, y) : p.Z;
 
                 // Start level with the road and end just below the land, so the two always meet.
-                double z = land - (part * part * (TuckDepth(off) + 0.7));
+                double z = land - (part * part * (TuckDepth(off) + VergeDrop));
                 var slope = part > 0 ? Slope(ground, x, y, 4) : (-p.TangentX * p.Grade, -p.TangentY * p.Grade);
                 strip.Add(p, across, z, slope, 0, 0, 0, 0);
             }
