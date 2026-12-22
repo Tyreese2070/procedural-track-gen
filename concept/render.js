@@ -434,7 +434,9 @@ trace.onpointermove = (e) => { if (!track) return; const f = (e.offsetX - 58) / 
 trace.onpointerleave = () => { hover = -1; redraw(); };
 addEventListener('resize', redraw);
 
-const wantSpa = location.hash === '#real-spa';
+const hasSpa = typeof SPA_DATA !== 'undefined'; // the survey data is optional
+$('spa').hidden = !hasSpa;
+const wantSpa = hasSpa && location.hash === '#real-spa';
 const [hSeed, hTerrain, hWeights] = wantSpa ? [] : location.hash.slice(1).split('/');
 $('seed').value = hSeed ? decodeURIComponent(hSeed) : '1';
 if (TERRAIN[hTerrain]) $('terrain').value = hTerrain;

@@ -112,7 +112,9 @@ Generated tracks also vary in width and have banked corners. Real Spa keeps its 
 - On a new computer, run `git lfs install` once before cloning. If the car or textures are missing, run `git lfs pull`.
 - The scripts in `tools/blender` rebuild the car, plants and skies from their source files.
 
-## Data credits for `concept/spa.js` and `game/data/spa.json`
+## The real Spa (optional)
+
+The real Spa data (`concept/spa.js` and `game/data/spa.json`) is not in this repo. Without it, the **Show real Spa** button stays hidden and its tests are skipped. It was made from:
 
 - Centreline and widths: [TUM racetrack-database](https://github.com/TUMFTM/racetrack-database) (LGPL-3.0)
 - Forest, buildings, gravel, grandstands and pit lanes: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL)
