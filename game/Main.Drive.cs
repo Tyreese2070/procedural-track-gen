@@ -45,9 +45,10 @@ public partial class Main
 
     private void ShowMode(bool driving)
     {
-        _panel.Visible = !driving && !_editor.Active;
+        _panel.Visible = !driving && !_editor.Active && !Testing;
+        _testPanel.Visible = !driving && Testing;
         _editor.Visible = _editPanel.Visible = !driving && _editor.Active;
-        _camera.ProcessMode = driving ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
+        _camera.ProcessMode = driving || Testing ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
         _map.Visible = driving || !_editor.Active; // it would cover corners you want to drag
         _map.Camera = driving ? _drive.Camera : _camera;
         _map.MouseFilter = driving ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
@@ -70,10 +71,16 @@ public partial class Main
                 _drive.Restart();
                 break;
             case Key.Escape:
-                StopDriving();
+                LeaveCar();
                 break;
-            case Key.Tab:
+            case Key.Tab when !Testing:
                 EditHere();
+                break;
+            case Key.G:
+                MarkCorner(liked: true);
+                break;
+            case Key.B:
+                MarkCorner(liked: false);
                 break;
         }
     }
@@ -92,10 +99,16 @@ public partial class Main
                 _drive.Restart();
                 break;
             case JoyButton.Start:
-                StopDriving();
+                LeaveCar();
                 break;
-            case JoyButton.DpadDown:
+            case JoyButton.DpadDown when !Testing:
                 EditHere();
+                break;
+            case JoyButton.DpadRight:
+                MarkCorner(liked: true);
+                break;
+            case JoyButton.DpadLeft:
+                MarkCorner(liked: false);
                 break;
         }
     }

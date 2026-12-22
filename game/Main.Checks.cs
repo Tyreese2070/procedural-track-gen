@@ -8,13 +8,13 @@ namespace TrackGen.Game;
 /// Automated checks from the command line, after "--":
 /// --seed=1 --spa --quality=high --view=corner:3 (or ride, at:250:9, prop:Truck:0:-20:5) --colour=speed --screenshot=C:/file.png --benchmark --controls
 /// --time=evening picks the light, --terrain=beach the surroundings, --clean hides everything but the scene
-/// --edit=4 selects a corner, --edit=draw opens the drawing page, --editing checks all the editing tools
+/// --edit=4 selects a corner, --edit=draw opens the drawing page, --editing checks all the editing tools, --testing=C:/folder the track test, leaving its files and pictures there
 /// </summary>
 public partial class Main
 {
     private async void RunChecks(Dictionary<string, string> args)
     {
-        if (!args.ContainsKey("screenshot") && !args.ContainsKey("benchmark") && !args.ContainsKey("controls"))
+        if (!args.ContainsKey("screenshot") && !args.ContainsKey("benchmark") && !args.ContainsKey("controls") && !args.ContainsKey("testing"))
         {
             return;
         }
@@ -164,6 +164,11 @@ public partial class Main
         if (args.ContainsKey("controls"))
         {
             await CheckControls();
+        }
+
+        if (args.ContainsKey("testing"))
+        {
+            await CheckTesting(args["testing"]);
         }
 
         GetTree().Quit();

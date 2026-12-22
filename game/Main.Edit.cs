@@ -196,7 +196,11 @@ public partial class Main
 
     private void Say(string text)
     {
-        if (_editor.Active)
+        if (Testing)
+        {
+            _testPanel.Say(text);
+        }
+        else if (_editor.Active)
         {
             _editor.Say(text);
         }

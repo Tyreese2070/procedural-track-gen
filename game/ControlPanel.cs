@@ -75,6 +75,8 @@ public partial class ControlPanel : PanelContainer
 
     public event Action? EditPressed;
 
+    public event Action? TestPressed;
+
     public event Action? LastEditPressed;
 
     public event Action? SavePressed;
@@ -164,6 +166,9 @@ public partial class ControlPanel : PanelContainer
         drive.AddThemeStyleboxOverride("hover", Ui.ButtonStyle("359159"));
         drive.AddThemeStyleboxOverride("pressed", Ui.ButtonStyle("23633c"));
         _rows.AddChild(Ui.Pair(drive, _edit));
+        var test = Ui.Button("Track test", () => TestPressed?.Invoke());
+        test.TooltipText = "Drive and rate a fixed set of tracks, to help improve the generator";
+        _rows.AddChild(test);
         _rows.AddChild(_busy);
 
         _title.AutowrapMode = _note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -247,7 +252,7 @@ public partial class ControlPanel : PanelContainer
         ResetSize();
     }
 
-    private static string Describe(TrackFeature feature) => feature switch
+    internal static string Describe(TrackFeature feature) => feature switch
     {
         TrackFeature.Crossover => "Bridge crossover",
         TrackFeature.BankedCorner => "Banked corner",

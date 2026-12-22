@@ -104,6 +104,7 @@ Generated tracks also vary in width and have banked corners. Real Spa keeps its 
 ## Graphics
 
 - **Special feature** in the side panel builds something into the track: a bridge where the lap crosses itself, a steeply banked corner, a corkscrew, one very long corner or a last corner that opens up. "Surprise" lets the seed pick.
+- **Track test** in the side panel lines up 12 fixed tracks to drive and rate. Every lap is recorded: times, track limits, barrier hits, spins, and speed, pedals and position every 10 metres. While driving, D-pad right (G) marks a good corner and D-pad left (B) a bad one. Results go in `Documents/Track Generator/Track test 1`.
 - **Terrain** in the side panel: forest, desert, beach or city. It only changes the surroundings, never the track, and is saved with it.
 - **Time of day** in the side panel: midday, evening or overcast. It only changes the look.
 - **Graphics** sets shadows, smoothing and detail. It never changes the track or the driving.

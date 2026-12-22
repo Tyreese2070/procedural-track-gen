@@ -12,7 +12,11 @@ public partial class DriveHud : Control
     private static readonly Color Red = new("e5484d");
     private static readonly Color Amber = new("ffb04a");
 
+    private const double AnnounceTime = 5;
+
     private readonly DriveMode _drive;
+    private string _announcement = "";
+    private double _announceLeft;
 
     public DriveHud(DriveMode drive)
     {
@@ -21,7 +25,17 @@ public partial class DriveHud : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
     }
 
-    public override void _Process(double delta) => QueueRedraw();
+    /// <summary>One line that stays at the top of the screen.</summary>
+    public string Headline { get; set; } = "";
+
+    /// <summary>Shows a message for a few seconds.</summary>
+    public void Announce(string text) => (_announcement, _announceLeft) = (text, AnnounceTime);
+
+    public override void _Process(double delta)
+    {
+        _announceLeft -= delta;
+        QueueRedraw();
+    }
 
     public override void _Draw()
     {
@@ -34,9 +48,30 @@ public partial class DriveHud : Control
             }
 
             DrawTimes(timer);
+            if (_drive.Recorder is not null)
+            {
+                DrawMessages();
+            }
+
             if (_drive.Paused)
             {
                 Write("Controller disconnected. Reconnect it, or use the keyboard, to carry on.", new Vector2(Size.X / 2, Size.Y * 0.4f), 22, Amber);
+            }
+        }
+    }
+
+    private void DrawMessages()
+    {
+        var font = ThemeDB.FallbackFont;
+        float y = 16;
+        foreach (var (text, size) in new[] { (Headline, 15), (_announceLeft > 0 ? _announcement : "", 20) })
+        {
+            if (text.Length > 0)
+            {
+                float wide = font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X + 28, high = size + 16;
+                DrawStyleBox(Ui.PanelStyle(), new Rect2((Size.X - wide) / 2, y, wide, high));
+                Write(text, new Vector2(Size.X / 2, y + (high / 2) + (size * 0.36f)), size, Colors.White);
+                y += high + 6;
             }
         }
     }

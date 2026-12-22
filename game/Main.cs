@@ -91,7 +91,7 @@ public partial class Main : Node3D
         if (_drive.Active)
         {
             _driveTime += delta;
-            _status.Text = $"{(_driveTime < HelpTime ? DriveHelp : "")}{Engine.GetFramesPerSecond():F0} fps";
+            _status.Text = $"{(_driveTime < HelpTime ? DriveHelp + (_trying is null ? "" : TestHelp) : "")}{Engine.GetFramesPerSecond():F0} fps";
             return;
         }
 
@@ -103,6 +103,12 @@ public partial class Main : Node3D
         if (_editor.Active)
         {
             _status.Text = $"{Engine.GetFramesPerSecond():F0} fps\n{EditHelp}";
+            return;
+        }
+
+        if (Testing)
+        {
+            _status.Text = $"{Engine.GetFramesPerSecond():F0} fps\nD-pad: move    Cross: choose    Circle: back    Or use the mouse";
             return;
         }
 
@@ -132,7 +138,12 @@ public partial class Main : Node3D
         }
     }
 
-    public override void _ExitTree() => _work.Cancel();
+    public override void _ExitTree()
+    {
+        _work.Cancel();
+        _drive.Recorder?.GiveUp(); // keeps the lap being driven when the window is closed
+        _testFolder?.Finish();
+    }
 
     private void OnKey(Key key)
     {
@@ -140,6 +151,16 @@ public partial class Main : Node3D
         {
             OnDriveKey(key);
             return;
+        }
+
+        if (Testing && key is not (Key.H or Key.F11 or Key.F))
+        {
+            if (key == Key.Escape)
+            {
+                BackInTest();
+            }
+
+            return; // the test panel is in charge
         }
 
         switch (key)
@@ -180,6 +201,16 @@ public partial class Main : Node3D
         if (_drive.Active)
         {
             OnDriveButton(button);
+            return;
+        }
+
+        if (Testing)
+        {
+            if (button == JoyButton.B)
+            {
+                BackInTest();
+            }
+
             return;
         }
 
@@ -267,6 +298,7 @@ public partial class Main : Node3D
             Remember("graphics", "quality", (int)q);
         };
         BuildEditor();
+        BuildTest();
         _screen.AddChild(_editor);
         _screen.AddChild(_panel);
         _screen.AddChild(_editPanel);
@@ -313,8 +345,9 @@ public partial class Main : Node3D
     /// <param name="spa">This is the real Spa.</param>
     /// <param name="opened">This comes from a file.</param>
     /// <param name="sameTrack">Only its surroundings changed, so the camera stays where it is.</param>
+    /// <param name="shown">Called once the track is on screen.</param>
     /// <param name="edited">This is the track being edited, so the camera stays where it is.</param>
-    private async void Show(Func<CancellationToken, Circuit?> make, bool spa, bool opened = false, bool edited = false, bool sameTrack = false)
+    private async void Show(Func<CancellationToken, Circuit?> make, bool spa, bool opened = false, bool edited = false, bool sameTrack = false, Action? shown = null)
     {
         _work.Cancel();
         _work = new CancellationTokenSource();
@@ -381,6 +414,7 @@ public partial class Main : Node3D
                 }
 
                 GD.Print($"{model.Track.Name}: {ready:F0} ms in the background, {clock.Elapsed.TotalMilliseconds - ready:F0} ms to show");
+                shown?.Invoke();
             }
 
             _panel.SetBusy(false);

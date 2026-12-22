@@ -1,5 +1,6 @@
 using Godot;
 using TrackGen.Core.Haptics;
+using TrackGen.Core.Judging;
 using TrackGen.Core.Meshing;
 using TrackGen.Core.Sound;
 using TrackGen.Core.Vehicle;
@@ -71,6 +72,9 @@ public partial class DriveMode : Node3D
 
     public LapTimer? Timer { get; private set; }
 
+    /// <summary>Writes down every lap, when there is one.</summary>
+    public LapRecorder? Recorder { get; set; }
+
     /// <summary>True while the pit lane speed limiter is on.</summary>
     public bool Limiter => _car?.Limiter ?? false;
 
@@ -118,6 +122,7 @@ public partial class DriveMode : Node3D
     public void End()
     {
         Active = false;
+        Recorder?.GiveUp();
         QuietController();
         _body.Rest();
     }
@@ -155,6 +160,7 @@ public partial class DriveMode : Node3D
                 _car.Step(Automatic ? _auto!.Drive(_car) : input);
                 OffTrack = _car.Wheels.All(w => !w.OnRoad);
                 Timer.Update(_car.Distance, OffTrack, Car.StepTime);
+                Recorder?.Step(_car, Timer, OffTrack);
             }
         }
 
@@ -228,6 +234,7 @@ public partial class DriveMode : Node3D
 
     private void Put(double distance)
     {
+        Recorder?.GiveUp();
         _car!.Place(_model!.Curve, distance);
         Timer!.CarMoved();
         _before = _car.State;
