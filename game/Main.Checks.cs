@@ -71,7 +71,7 @@ public partial class Main
             var far = (TrackView.ToGodot(sea.Positions[6], sea.Positions[7], sea.Positions[8]) + TrackView.ToGodot(sea.Positions[9], sea.Positions[10], sea.Positions[11])) / 2;
             var away = (far - near).Normalized();
             _camera.ProcessMode = ProcessModeEnum.Disabled;
-var eye = near - (away * 20);
+            var eye = near - (away * 20);
             eye.Y = (float)_view.Model.Ground.Height(eye.X, eye.Z) + 14;
             _camera.LookAtFromPosition(eye, near + (away * 260) + (away.Cross(Vector3.Up) * 260));
         }
